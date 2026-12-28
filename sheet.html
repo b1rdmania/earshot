@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>Listening bench · Consonants</title>
+<style>
+body{background:#f7f5ed;color:#193932;font:17px/1.5 system-ui;margin:7vh auto;padding:0 5%;max-width:880px}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header,small{font:600 13px monospace;letter-spacing:.08em;text-transform:uppercase}
+progress,audio{width:100%;accent-color:#167453;margin:20px 0}
+h1{font:normal clamp(36px,6vw,60px)/1.08 Georgia;letter-spacing:-.035em}
+button{font:inherit;background:#175745;color:white;border:none;border-radius:8px;padding:14px 24px;cursor:pointer;flex:1}
+button:disabled{opacity:.42;cursor:default}button:hover:enabled{background:#10372d}
+section{max-width:620px;margin:6vh auto}table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:left;padding:10px;border-bottom:1px solid #ccc}td button{padding:6px 10px}
+div{overflow:auto}p{color:#49625c}#undo{background:none;color:#175745;padding-left:0}
+</style>
+<header>Earshot &nbsp; / &nbsp; Listening bench <span id="count"></span></header>
+<progress max="1" value="0"></progress>
+<section><small>Consonants · Blind test</small><h1>Which final word did you hear?</h1>
+<p>Play the clip, then choose a word. If neither sounds clear, choose unclear. You can replay each clip.</p>
+<audio controls preload="auto"></audio><nav></nav><button id="undo">← Previous clip</button>
+<p>Answers stay in this tab. Finish all clips to reveal the voices and download your results. Reloading starts over.</p></section>
+<main hidden><h1>Listening results</h1><p id="summary"></p><button id="save">Download results</button>
+<p>Counts show how often you chose the intended word. Jev percentages average all six answer orders. The gap is target minus rival in percentage points.</p>
+<div><table></table></div></main>
+<script>
+const rows=/*DATA*/;
+const el=s=>document.querySelector(s), player=el('audio'), votes=[];
+for(let i=rows.length-1;i>0;i--){
+ const j=Math.floor(Math.random()*(i+1));[rows[i],rows[j]]=[rows[j],rows[i]]
+}
+for(const r of rows)r.options=[...(Math.random()<.5?r.pair:r.pair.slice().reverse()),'unclear'];
+function show(){
+ const i=votes.length,r=rows[i];
+ el('progress').max=rows.length;el('progress').value=i;el('#count').textContent=r?'Clip '+(i+1)+' / '+rows.length:'Complete';
+ player.pause();
+ if(!r)return report();
+ el('#undo').disabled=!i;player.src='data:audio/wav;base64,'+r.audio;
+ el('nav').replaceChildren();
+ for(const word of r.options){
+  const b=document.createElement('button');b.textContent=word;b.disabled=true;
+  b.onclick=()=>{votes.push(word);show()};el('nav').append(b)
+ }
+}
+player.onended=()=>el('nav').querySelectorAll('button').forEach(b=>b.disabled=false);
+el('#undo').onclick=()=>{votes.pop();show()};
+function report(){
+ el('section').hidden=true;el('main').hidden=false;
+ const data=rows.map(({audio,...r},i)=>({...r,heard:votes[i]}));
+ const totals=[...new Set(data.map(r=>r.voice))].map(v=>v+' '+data.filter(r=>r.voice===v&&r.heard===r.target).length+'/'+data.filter(r=>r.voice===v).length);
+ totals.push('Unclear '+votes.filter(x=>x==='unclear').length+'/'+rows.length);
+ if(data[0].jev){
+  totals.push('Jev agrees with you '+data.filter(r=>r.metrics.pick===r.heard).length+'/'+rows.length,
+  'Jev changed with order '+data.filter(r=>!r.metrics.stable).length+'/'+rows.length)
+ }else totals.push('Jev has not run');
+ el('#summary').textContent=totals.join(' · ');
+ const table=el('table'),head=table.insertRow();
+ for(const title of ['Clip','Voice','Target','Heard',...(data[0].jev?['Jev','Target %','Rival %','Unclear %','Gap','Stable']:[])])
+ head.appendChild(document.createElement('th')).textContent=title;
+ data.forEach((r,i)=>{
+  const tr=table.insertRow(),b=document.createElement('button');b.textContent='▶ '+(i+1);
+  b.onclick=()=>{player.src='data:audio/wav;base64,'+rows[i].audio;player.play()};tr.insertCell().append(b);
+  for(const value of [r.voice,r.target,r.heard,...(r.metrics?[r.metrics.pick,...['target_p','other_p','unclear_p','margin'].map(k=>(100*r.metrics[k]).toFixed(1)),r.metrics.stable?'Yes':'No']:[])])tr.insertCell().textContent=value
+ });
+ el('#save').onclick=()=>{
+  const a=document.createElement('a');a.download='listening-results.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+}
+show()
+</script></html>

@@ -1,0 +1,13 @@
+local/
+.venv/
+__pycache__/
+.DS_Store
+*.wav
+*.mp3
+*.flac
+*.safetensors
+*.npz
+*.csv
+*.json
+*.partial
+.env*

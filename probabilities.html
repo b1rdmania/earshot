@@ -1,0 +1,71 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src data:">
+<title>Jev · Probability review</title>
+<style>
+body{background:#f7f5ed;color:#193932;font:16px/1.5 system-ui;margin:5vh auto;padding:0 4%;max-width:1040px}
+h1,h2{font:normal clamp(32px,5vw,56px)/1 Georgia;letter-spacing:-.035em;margin:24px 0}
+h2{font-size:30px}header{font:600 13px monospace;letter-spacing:.1em}
+p{max-width:80ch;color:#455e58}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:right;padding:9px;border-bottom:1px solid #d3dbd2}td:first-child,th:first-child{text-align:left}
+button,select{font:inherit;color:inherit;background:#fffdf7;border:1px solid #bcc9c2;padding:6px 11px;border-radius:6px;cursor:pointer}
+button:hover{background:#e0ece4}summary{cursor:pointer;text-align:left}section{overflow:auto}
+.bar{display:flex;width:150px;height:11px;border-radius:3px;overflow:hidden}
+nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:18px 0}
+b{font-weight:600}audio{width:100%;margin:8px 0}tr:hover{background:#efeee6}
+</style>
+<header>EARSHOT &nbsp; / &nbsp; JEV-TINY</header>
+<h1>Which word came through?</h1>
+<p>Each clip gets six listens, one for every order of the three answers. Scores average the probabilities by label. They describe Jev’s choices, not the percentage of people who would hear the word.</p>
+<section><table id="overview"></table></section>
+<p><b>Gap</b> subtracts the rival word from the target. <b>Swing</b> measures the range of target probabilities across orders. Both use percentage points. <b>Stable</b> means the same answer led in every order, even if it was wrong.</p>
+<h2>Review the recordings</h2>
+<nav><label>Voice <select id="voice"><option>All voices</option></select></label>
+<label>Pair <select id="pair"><option>All pairs</option></select></label>
+<label>Sort <select id="sort"><option>Study order</option><option>Lowest target</option><option>Largest swing</option><option>Highest entropy</option></select></label></nav>
+<div id="playing">Play any clip below. Expand its word to inspect the six orders.</div><audio controls></audio>
+<section><table id="clips"></table></section>
+<p>Entropy measures how evenly Jev spreads its average probability across the three answers, from 0 for a single answer to 1 for an even split. A confident “unclear” can have low entropy.</p>
+<script>
+const rows=/*DATA*/;
+const $=s=>document.querySelector(s), pct=n=>(n*100).toFixed(1)+'%', pp=n=>(n*100).toFixed(1);
+const voices=[...new Set(rows.map(r=>r.voice))],pairs=[...new Set(rows.map(r=>r.pair.join('/')))];
+voices.forEach(v=>$('#voice').add(new Option(v)));pairs.forEach(v=>$('#pair').add(new Option(v)));
+function cells(table,values,tag='td'){
+ const tr=table.insertRow();
+ for(const value of values){
+  const c=document.createElement(tag);c.append(value);tr.append(c)
+ }
+ return tr
+}
+function numbers(m){return [pct(m.target_p),pct(m.other_p),pct(m.unclear_p),pp(m.margin),pp(m.swing)]}
+function bar(m){
+ const div=document.createElement('div');div.className='bar';
+ for(const [v,color] of [[m.target_p,'#197558'],[m.other_p,'#c45a34'],[m.unclear_p,'#a3acb5']]){
+ const i=document.createElement('i');i.style.background=color;i.style.width=v*100+'%';div.append(i)}
+ return div
+}
+cells($('#overview'),['Voice','Target / rival / unclear','Target','Rival','Unclear','Gap','Swing','Stable','Target wins'],'th');
+for(const v of ['All',...voices]){
+ const group=rows.filter(r=>v==='All'||r.voice===v),n=group.length,m={};
+ for(const k of ['target_p','other_p','unclear_p','margin','swing'])m[k]=group.reduce((s,r)=>s+r.metrics[k],0)/n;
+ cells($('#overview'),[v,bar(m),...numbers(m),group.filter(r=>r.metrics.stable).length+'/'+n,group.filter(r=>r.metrics.pick===r.target).length+'/'+n])
+}
+function draw(){
+ const table=$('#clips');table.replaceChildren();
+ cells(table,['Voice','Target','Top answer','Target','Rival','Unclear','Gap','Swing','Stable','Entropy'],'th');
+ const list=rows.filter(r=>(!$('#voice').selectedIndex||r.voice===$('#voice').value)&&(!$('#pair').selectedIndex||r.pair.join('/')===$('#pair').value));
+ const k=['','target_p','swing','entropy'][$('#sort').selectedIndex];
+ if(k)list.sort((a,b)=>(a.metrics[k]-b.metrics[k])*(k==='target_p'?1:-1));
+ for(const r of list){
+  const m=r.metrics,b=document.createElement('button');b.textContent='▶ '+r.voice;
+  b.onclick=()=>{const a=$('audio');a.src='data:audio/wav;base64,'+r.audio;a.play();$('#playing').textContent=r.voice+' · '+r.target+' / '+m.other};
+  const d=document.createElement('details'),s=document.createElement('summary');s.textContent=r.target;d.append(s);
+  for(const run of r.jev){
+   const line=document.createElement('div');line.textContent=run.labels.map(w=>w+' '+pct(run.scores[w])).join(' · ');d.append(line)
+  }
+  cells(table,[b,d,m.pick,...numbers(m),m.stable?'Yes':'No',m.entropy.toFixed(2)])
+ }
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=draw);draw()
+</script></html>
