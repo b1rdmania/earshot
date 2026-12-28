@@ -11,3 +11,8 @@ jobs:
           persist-credentials: false
       - run: python3 -m unittest -v
       - run: python3 -m examples.demo
+      - name: Exercise script alignment and tempo without model downloads
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -e '.[music]' rapidfuzz
+          .venv/bin/python -m unittest -v test_agent

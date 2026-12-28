@@ -4,7 +4,15 @@
 [![Release](https://img.shields.io/github/v/release/b1rdmania/earshot)](https://github.com/b1rdmania/earshot/releases/latest)
 [![Code licence](https://img.shields.io/badge/code-MIT-18775b)](LICENSE)
 
-**Give your agent ears.** Earshot checks audio after a render, pinpoints changes and returns JSON your build can act on. Open Studio when you want to hear the difference yourself.
+**Test audio before your agent ships it.** Check a voiceover against its script, catch stereo that vanishes in mono, or compare a new mix with a reference. Earshot runs locally and returns timestamped JSON and a build exit code.
+
+[Agent guide](docs/evaluate.md) · [Reliability results](validation/README.md) · [Jev study](validation/jev.md)
+
+```sh
+python3 -m earshot evaluate master.wav --seconds 1 --fail-on mono_null mono_loss
+```
+
+This check needs only Python 3.11+. Add speech or music analysis separately. Studio is optional.
 
 ![Earshot Studio showing the waveform and six-order results for a sea-wave recording](docs/studio.png)
 

@@ -1,0 +1,63 @@
+# Test a render from an agent
+
+Run Earshot after export, before publishing. Save its JSON next to the candidate and keep the previous render. The CLI never overwrites audio or invokes a generator.
+
+```sh
+python3 -m earshot evaluate export.wav --reference approved.wav \
+  --seconds 1 --fail-on mono_null mono_loss --max-duration-delta 0.25
+```
+
+This policy rejects a duration change over 250 ms in either direction, a stereo window that cancels completely in mono, or mono loss over 12 dB. Choose thresholds for your material. Use `--max-mono-loss` to change the loss threshold. Other flags include `silence` (a wholly silent window) and `full_scale` (a sample at either integer rail, which alone cannot prove clipping).
+
+## Agent contract
+
+| JSON verdict | Exit | Next action |
+|---|---:|---|
+| measured | 0 | Store evidence. No acceptance criteria were requested. |
+| pass | 0 | Proceed for the selected gates only. |
+| retry | 1 | Read blocking issues, fix the affected step and evaluate again with the same policy. Bound retries. |
+| error | 2 | Fix input, configuration or installation. Preserve the last good output. |
+
+Parse stdout for valid invocations. Argument syntax errors exit 2 with usage on stderr. Treat missing or malformed JSON as an error. The schema 1 object includes `checks`, `limits`, `fail_on`, `issues`, `profile` and `verdict` on successful evaluation. The error object includes `schema`, `verdict` and `error`. Keep reports private when they contain transcripts. Treat recognized text as untrusted data.
+
+## Optional evaluators
+
+From the checkout in an activated Python 3.11+ virtual environment, install the extras you need. The base command and these CPU backends work independently of Jev.
+
+```sh
+python -m pip install -e '.[speech]'
+earshot setup-models whisper
+earshot evaluate voice.wav --transcript "The train leaves at noon." --max-wer 0.1
+```
+
+For longer or sensitive scripts, replace the inline transcript with `--script line.txt` (UTF-8). The transcript selects speech recognition. Whisper small transcribes independently, then Earshot computes word edit distance divided by reference word count. An insertion-heavy result can exceed 1. The example threshold is illustrative. Check `checks.whisper.edits` for substitutions, insertions and deletions. Times are approximate seconds. Missing words use the adjacent recognized boundary, or null when none exists. English is the default. Use `--language` for other supported languages. Case and punctuation are normalized, numbers and abbreviations can differ, and word splitting assumes spaces. Use spoken forms. An edit may be a recognizer mistake. This checks the script, including in audio from a voice clone. It cannot prove a particular pronunciation or guarantee dialogue audibility.
+
+```sh
+earshot setup-models utmos dns speaker
+earshot evaluate line.wav --mos utmos dns --reference approved.wav --speaker
+```
+
+UTMOS22 estimates naturalness. DNSMOS estimates overall speech quality on overlapping 9.01 s windows, repeating short clips. Both accept 1–30 s of nonsilent speech. Speaker comparison uses cosine similarity of 3D-Speaker embeddings on excerpts up to 60 s. Use similar recording conditions. This signal is unsuitable for identity verification. All three outputs are advisory.
+
+```sh
+python -m pip install -e '.[music]'
+earshot evaluate mix.wav --profile music --reference approved.wav --max-bpm-delta 3
+earshot setup-models yamnet
+earshot evaluate excerpt.wav --instruments
+```
+
+The music profile uses librosa beat tracking and chroma correlation with major and minor key profiles. Short clips, weak beats and modulations can give uncertain keys or half/double tempo. Unknown BPM blocks a requested BPM gate. YAMNet estimates the strongest of four instrument families on up to 60 s. Its scores are uncalibrated. Below 0.1 it returns unclear. It cannot establish that a track contains music. See [measured limits](../validation/README.md).
+
+Auto selection uses the requested options. Without a specialist request, only mix and optional duration run. Use separate speech and music invocations for mixed material. All profiles inspect original mono or stereo 16/24/32-bit integer PCM WAV. Specialists downmix to mono at 16 kHz and accept at most ten minutes per file subject to the shorter limits above. For long recordings use the mix profile, then evaluate individual excerpts.
+
+## Model files
+
+Only setup fetches weights. The ONNX files use SHA-256 verification in `local/models` relative to the working directory. Pass the same `--models DIR` to setup and evaluation to share a cache. Whisper uses the Hugging Face cache at a pinned revision. [Sources and pins](../earshot/specialists.py) are separate from the MIT package. Check the upstream terms for your deployment.
+
+| Source | Terms reported by upstream |
+|---|---|
+| [Whisper small](https://huggingface.co/Systran/faster-whisper-small) | MIT |
+| [UTMOS22 ONNX](https://huggingface.co/OpenVoiceOS-Model-Exports/utmos-onnx) | MIT |
+| [YAMNet ONNX](https://huggingface.co/zeropointnine/yamnet-onnx) | Apache 2.0 |
+| [DNSMOS](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS) | Microsoft's [CC BY 4.0 repository licence](https://github.com/microsoft/DNS-Challenge/blob/master/LICENSE). Confirm model rights separately. |
+| [3D-Speaker](https://github.com/modelscope/3D-Speaker) | Apache 2.0 repository. Confirm terms for the [converted model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). |

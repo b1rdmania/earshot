@@ -39,18 +39,44 @@ def parser():
     cmds = p.add_subparsers(dest="cmd", required=True)
     cmds.add_parser("setup", help="Download and verify the optional Jev assets")
     cmds.add_parser("doctor", help="Check assets, GPU and the reference prediction")
+    from .specialists import MODELS
+
+    setup = cmds.add_parser("setup-models", help="Fetch selected specialist weights")
+    setup.add_argument("names", nargs="+", choices=[*MODELS, "whisper"])
+    e = cmds.add_parser("evaluate", help="Apply render policy and return JSON")
+    for command in (setup, e):
+        command.add_argument("--models", type=Path, default=Path("local/models"))
+    e.add_argument("path", type=Path)
+    e.add_argument("--json", action="store_true", help="JSON is the default")
+    e.add_argument(
+        "--profile", choices=["auto", "mix", "music", "speech"], default="auto"
+    )
+    e.add_argument("--reference", type=Path)
+    script = e.add_mutually_exclusive_group()
+    script.add_argument("--transcript")
+    script.add_argument(
+        "--script", type=Path, help="Read expected words from a UTF-8 file"
+    )
+    e.add_argument("--language", default="en")
+    e.add_argument("--mos", choices=["utmos", "dns"], nargs="+", default=[])
+    e.add_argument("--speaker", action="store_true")
+    e.add_argument("--instruments", action="store_true")
+    e.add_argument("--max-wer", type=float)
+    e.add_argument("--max-duration-delta", type=float, metavar="SECONDS")
+    e.add_argument("--max-bpm-delta", type=float)
     m = cmds.add_parser(
         "mix", help="Inspect original PCM channels and mono compatibility"
     )
     m.add_argument("path", type=Path)
-    m.add_argument("--seconds", type=float, default=5)
-    m.add_argument("--max-mono-loss", type=float, default=12)
-    m.add_argument(
-        "--fail-on",
-        nargs="+",
-        choices=["silence", "full_scale", "mono_loss", "mono_null"],
-        default=[],
-    )
+    for command in (m, e):
+        command.add_argument("--seconds", type=float, default=5)
+        command.add_argument("--max-mono-loss", type=float, default=12)
+        command.add_argument(
+            "--fail-on",
+            nargs="+",
+            choices=["silence", "full_scale", "mono_loss", "mono_null"],
+            default=[],
+        )
     s = cmds.add_parser("studio", help="Launch the loopback-only browser interface")
     s.add_argument("--port", type=int, default=8765)
     s.add_argument("--no-open", action="store_true")
@@ -99,6 +125,22 @@ def parser():
 
 
 def run(a):
+    if a.cmd == "setup-models":
+        from .specialists import weights
+
+        for name in a.names:
+            print(weights(a.models, name, True))
+        return
+    if a.cmd == "evaluate":
+        from .agent import assess
+
+        try:
+            data = assess(a)
+            print(json.dumps(data, allow_nan=False))
+            return int(data["verdict"] == "retry")
+        except Exception as exc:
+            print(json.dumps(dict(schema=1, verdict="error", error=str(exc))))
+            return 2
     if a.cmd == "mix":
         from .mix import inspect_mix
 

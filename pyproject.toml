@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "earshot-local"
-version = "0.3.0"
+version = "0.6.0"
 description = "Local audio evaluation, blind listening tests and regression checks"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,3 +22,7 @@ packages = ["earshot"]
 
 [tool.setuptools.package-data]
 earshot = ["*.html"]
+
+[project.optional-dependencies]
+speech = ["soundfile", "soxr", "numpy", "onnxruntime", "sherpa-onnx", "faster-whisper>=1.1", "rapidfuzz>=3"]
+music = ["librosa>=0.11", "onnxruntime", "soundfile", "soxr"]
