@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "earshot-local"
+version = "0.2.0"
+description = "Local audio evaluation, blind listening tests and regression checks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "notices/*"]
+
+[project.urls]
+Repository = "https://github.com/b1rdmania/earshot"
+
+[project.scripts]
+earshot = "earshot.cli:main"
+
+[tool.setuptools]
+packages = ["earshot"]
+
+[tool.setuptools.package-data]
+earshot = ["*.html"]

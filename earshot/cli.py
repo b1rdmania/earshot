@@ -1,0 +1,180 @@
+"""Earshot command line."""
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
+from .assets import ROOT, verify
+from .batch import benchmark, compare, evaluate, export, intelligibility
+from .core import SUITES
+
+
+def stream(source, seconds, suite, **kwargs):
+    """Read complete windows from mono 16 kHz little-endian signed PCM16."""
+    if not 0.1 <= seconds <= 60:
+        raise ValueError("Window must be 0.1–60 seconds")
+    size = 2 * round(seconds * 16000)
+    with tempfile.TemporaryDirectory() as temp:
+        clip = Path(temp) / "window.wav"
+        start = 0
+        while True:
+            data = source.read(size)
+            if len(data) < size:
+                break
+            with wave.open(str(clip), "wb") as f:
+                f.setparams((1, 2, 16000, 0, "NONE", "NONE"))
+                f.writeframes(data)
+            yield dict(start=start / 32000, **evaluate(clip, suite, **kwargs))
+            start += len(data)
+
+
+def parser():
+    p = argparse.ArgumentParser(
+        prog="earshot", description="Listen locally and compare audio changes."
+    )
+    cmds = p.add_subparsers(dest="cmd", required=True)
+    cmds.add_parser("setup", help="Download and verify the optional Jev assets")
+    cmds.add_parser("doctor", help="Check assets, GPU and the reference prediction")
+    s = cmds.add_parser("studio", help="Launch the loopback-only browser interface")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--no-open", action="store_true")
+    r = cmds.add_parser("report", help="Rebuild HTML and CSV from a saved run")
+    r.add_argument("run", type=Path, nargs="?", default=Path("local/results/run.json"))
+    r.add_argument("--output", type=Path)
+    for name, default, help_text in [
+        ("listen", "classify", "Ask a question about one WAV"),
+        ("bench", "intelligibility", "Run a suite over a directory"),
+        ("compare", "quality", "Compare matching baseline and candidate WAV files"),
+        ("stream", "activity", "Score consecutive PCM16 windows from stdin"),
+    ]:
+        c = cmds.add_parser(name, help=help_text)
+        suites = [*SUITES]
+        if name != "compare":
+            suites.append("signal")
+        if name in ("bench", "compare"):
+            suites.append("intelligibility")
+            c.add_argument("--pairs", nargs="+")
+        if name == "bench":
+            c.add_argument("--blind-only", action="store_true")
+        if name == "stream":
+            c.add_argument("--seconds", type=float, default=2)
+        else:
+            c.add_argument("path", type=Path)
+        if name in ("bench", "compare"):
+            c.add_argument("--output", type=Path, default=Path("local/results"))
+        if name == "compare":
+            c.add_argument("candidate", type=Path)
+            c.add_argument("--target", help="Choice whose probability should increase")
+            c.add_argument("--tolerance", type=float, default=0)
+            c.add_argument("--fail-on-regression", action="store_true")
+        c.add_argument("--suite", choices=suites, default=default)
+        c.add_argument("--question")
+        c.add_argument("--choices", nargs="+")
+        c.add_argument("--reference", type=Path)
+        c.add_argument(
+            "--order", choices=["fixed", "balanced", "all"], default="balanced"
+        )
+    return p
+
+
+def run(a):
+    if a.cmd == "studio":
+        from .studio import serve
+
+        return serve(a.port, not a.no_open)
+    if a.cmd == "setup":
+        verify(download=True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-loglevel",
+                "error",
+                "-y",
+                "-i",
+                str(ROOT / "5-200461-A-11.wav"),
+                "-ar",
+                "16000",
+                "-ac",
+                "1",
+                str(ROOT / "waves16.wav"),
+            ],
+            check=True,
+        )
+        print("Verified assets in", ROOT)
+        return
+    if a.cmd == "doctor":
+        from .native import reference
+        from .core import engine
+
+        reference(engine())
+        print("Reference check passed")
+        return
+    if a.cmd == "report":
+        data = json.loads(a.run.read_text())
+        export(data, a.output or a.run.parent)
+        print((a.output or a.run.parent) / "report.html")
+        return
+    opts = dict(
+        question=a.question, choices=a.choices, order=a.order, reference=a.reference
+    )
+    if a.cmd == "stream":
+        for row in stream(sys.stdin.buffer, a.seconds, a.suite, **opts):
+            print(json.dumps(row), flush=True)
+        return
+    if a.cmd == "listen":
+        print(json.dumps(evaluate(a.path, a.suite, **opts), indent=2))
+        return
+    if a.suite == "intelligibility":
+        from .bench import build, DEFAULT
+
+        if a.question or a.choices or a.reference or a.order != "balanced":
+            raise ValueError(
+                "Use --pairs for the fixed six-order intelligibility protocol"
+            )
+        if a.cmd == "bench":
+            return build(a.path, a.pairs or DEFAULT, a.output, not a.blind_only)
+        if a.target:
+            raise ValueError("Intelligibility uses each filename as its target")
+        data = compare(
+            intelligibility(a.path, a.pairs or DEFAULT),
+            intelligibility(a.candidate, a.pairs or DEFAULT),
+            None,
+            a.tolerance,
+        )
+    elif a.pairs or getattr(a, "blind_only", False):
+        raise ValueError("--blind-only and --pairs require intelligibility")
+    else:
+        data = benchmark(a.path, a.suite, **opts)
+        if a.cmd == "compare":
+            data = compare(
+                data, benchmark(a.candidate, a.suite, **opts), a.target, a.tolerance
+            )
+    if a.cmd == "compare":
+        print(
+            f"{data['regressions']} regressions, mean change {data['mean_delta']:+.4f}"
+        )
+    export(data, a.output)
+    print(a.output / "report.html")
+    if a.cmd == "compare" and a.fail_on_regression and data["regressions"]:
+        return 1
+
+
+def main():
+    try:
+        raise SystemExit(run(parser().parse_args()))
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        ImportError,
+        EOFError,
+        wave.Error,
+        subprocess.CalledProcessError,
+    ) as exc:
+        print(f"Earshot error: {exc}", file=sys.stderr)
+        sys.exit(2)
