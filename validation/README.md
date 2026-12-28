@@ -4,6 +4,40 @@
 
 Each task has its own metric. A script mismatch, a low naturalness score and an uncertain instrument label call for different actions. Earshot lets agents apply explicit gates while keeping speaker, instrument and quality estimates advisory.
 
+## Which listeners agree?
+
+On [LJS-MOS-120](https://huggingface.co/datasets/stefantaubert/ljs-mos-120), compare the predicted ranking of two versions of the same sentence against their mean naturalness ratings. Human ties are excluded. The 95% intervals resample the 120 sentences 2,000 times. The final column removes the human recording and compares the three synthetic versions only.
+
+| Evaluator | All non-tied pairs | 95% interval | Synthetic pairs |
+|---|---:|---:|---:|
+| UTMOS22 | 519/692 (75.0%) | 71.7–78.4% | 205/342 (59.9%) |
+| DNSMOS overall | 400/692 (57.8%) | 52.6–62.5% | 158/342 (46.2%) |
+| Jev-Tiny | 235/692 (34.0%) | 29.3–39.0% | 143/342 (41.8%) |
+
+DNSMOS estimates overall speech quality. This test measures how far that transfers to naturalness. UTMOS helps prioritize listening, but choosing between generated versions remains difficult. This is one English speaker, with unknown training overlap. There were no ElevenLabs renders in this test.
+
+## Other tasks
+
+| Check | Result | What to watch |
+|---|---|---|
+| Whisper small vs supplied scripts on 120 original LJS recordings | 37 edits in 1,817 words (2.04% WER), 99 exact sentences | A zero-error rule flags 21 originals. This does not estimate recall for real omissions. |
+| 3D-Speaker ERes2Net on [spoken digits](https://github.com/Jakobovski/free-spoken-digit-dataset) | ROC AUC 0.842 across 270 same and 1,500 different speaker pairs | All pairs reuse the same 60 recordings from six speakers. AUC measures ranking, not identity accuracy. |
+| YAMNet on [VSCO samples](https://github.com/sgossner/VSCO-2-CE) | 28 correct out of 30 answered, 30 abstentions on 60 clips | Coverage is 50%. Jev answered 34/60 correctly. The two models use different label sets. |
+
+Instrument labels come from the sample library. We averaged YAMNet class scores over frames and used the strongest class in each family. The 0.1 cutoff is exploratory. No test here measures musical taste or the accuracy of key detection. The tempo unit test uses synthetic clicks.
+
+## Local resource use
+
+| CPU backend | Clips | Wall time | Peak process RSS |
+|---|---:|---:|---:|
+| Whisper small int8 | 120 | 544 s | 936 MiB |
+| UTMOS22 | 480 | 590 s | 727 MiB |
+| DNSMOS | 480 | 518 s | 2,121 MiB |
+| 3D-Speaker | 60 | 2.1 s | 169 MiB |
+| YAMNet | 60 | 4.0 s | 176 MiB |
+
+Apple M3, Python 3.13.17. One process per backend including initial model load and WAV checks. Whisper and UTMOS ran concurrently with other workloads, so these are observed run costs, not controlled speed comparisons. [Aggregate JSON](leaderboard.json) · [Model terms](../docs/evaluate.md#model-files)
+
 ## Reproduce specialist results
 
 Use Python 3.11+ on macOS or Linux with curl and FFmpeg. These CPU checks run independently of Jev. From the checkout in an activated virtual environment, run the following commands. The dataset files and local predictions stay in `local/validation03`. The speech metadata includes participant information. Keep the raw files private.

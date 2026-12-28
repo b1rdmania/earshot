@@ -1,0 +1,51 @@
+{
+  "utmos": {
+    "correct": 519,
+    "total": 692,
+    "seconds": 589.91,
+    "peak_mib": 727,
+    "synthetic_correct": 205,
+    "synthetic_total": 342,
+    "agreement_ci95": [
+      0.7166,
+      0.7841
+    ],
+    "agreement": 0.75
+  },
+  "dns": {
+    "correct": 400,
+    "total": 692,
+    "seconds": 517.94,
+    "peak_mib": 2121,
+    "synthetic_correct": 158,
+    "synthetic_total": 342,
+    "agreement_ci95": [
+      0.5262,
+      0.625
+    ],
+    "agreement": 0.578
+  },
+  "whisper": {
+    "errors": 37,
+    "words": 1817,
+    "exact": 99,
+    "total": 120,
+    "seconds": 543.86,
+    "peak_mib": 936,
+    "wer": 0.0204
+  },
+  "speaker": {
+    "same": 270,
+    "different": 1500,
+    "auc": 0.8419407407407408,
+    "seconds": 2.06,
+    "peak_mib": 169
+  },
+  "yamnet": {
+    "correct": 28,
+    "answered": 30,
+    "total": 60,
+    "seconds": 3.96,
+    "peak_mib": 176
+  }
+}
