@@ -56,6 +56,15 @@ earshot compare baseline candidate --suite intelligibility --pairs pack/back \
 
 Earshot checks every ordering of the two words and “unclear”. If the mean probability of the intended word drops by more than five percentage points on either clip, the command returns 1. The JSON includes both scores and whether each answer held across all six orders.
 
+For longer voiceovers, a dropped line can hide inside a low overall word error rate. With the [speech extra and Whisper](docs/evaluate.md#optional-evaluators), check the approved script and protect important phrases.
+
+```sh
+earshot evaluate voice.wav --script approved.txt --max-wer 0.10 \
+  --max-missing-words 2 --require-phrase "terms apply"
+```
+
+[Read the script policy](docs/evaluate.md#catch-a-dropped-line) before enabling automatic retries.
+
 ## Ask about music or speech
 
 With the optional model, ask about vocals, instruments, emphasis or pronunciation. You can also supply your own question and choices.

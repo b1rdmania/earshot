@@ -4,6 +4,27 @@
 
 Each task has its own metric. A script mismatch, a low naturalness score and an uncertain instrument label call for different actions. Earshot lets agents apply explicit gates while keeping speaker, instrument and quality estimates advisory.
 
+## Can an agent catch a dropped ending?
+
+We transcribed 120 original LJS recordings, selected every sixth line by sorted ID starting with the first, and cut each selected waveform at the estimated start of Whisper’s third-to-last word. We transcribed those 20 shortened waveforms again. The cut point is approximate. For longer scripts we grouped each affected transcript with the next five unchanged transcripts and repeated the comparison against the six-line script. These are the same 20 cuts. Recognition ran per line, so this measures alignment policy on grouped text, not continuous long-form decoding.
+
+| Rule | Cuts flagged, one line | Cuts flagged, six lines | Intact groups flagged, six lines |
+|---|---:|---:|---:|
+| Any word edit | 20/20 | 20/20 | 14/20 |
+| WER above 10% | 19/20 | 0/20 | 0/20 |
+| Three or more consecutive deletions | 17/20 | 17/20 | 0/20 |
+| Require the affected line’s final three words | 20/20 | 20/20 | 0/20 |
+
+The phrase check was told which words mattered in advance. Use it for known requirements. The general deletion check missed three cuts and had no triggers on any of the 120 intact lines. Whisper still made 37 edits in 1,817 reference words. This one-voice pilot cannot establish error rates on other voices, accents or naturally occurring mistakes.
+
+After speech setup and the speech dataset download below, run these once in a fresh output folder. The first two commands create private transcript caches and refuse to overwrite them.
+
+```sh
+python validation/omissions.py --transcribe
+python validation/omissions.py --crop
+python validation/omissions.py
+```
+
 ## Which listeners agree?
 
 On [LJS-MOS-120](https://huggingface.co/datasets/stefantaubert/ljs-mos-120), compare the predicted ranking of two versions of the same sentence against their mean naturalness ratings. Human ties are excluded. The 95% intervals resample the 120 sentences 2,000 times. The final column removes the human recording and compares the three synthetic versions only.
@@ -37,6 +58,10 @@ Instrument labels come from the sample library. We averaged YAMNet class scores 
 | YAMNet | 60 | 4.0 s | 176 MiB |
 
 Apple M3, Python 3.13.17. One process per backend including initial model load and WAV checks. Whisper and UTMOS ran concurrently with other workloads, so these are observed run costs, not controlled speed comparisons. [Aggregate JSON](leaderboard.json) · [Model terms](../docs/evaluate.md#model-files)
+
+## Can a bigger score gap identify the better take?
+
+On the synthetic versions alone, we tested abstaining unless the UTMOS gap exceeded 0.3. Split the 120 sorted sentence IDs with a seeded shuffle (713), keeping all versions together. The cutoff was exploratory. Agreement rose from 106/170 to 45/67 on the first half. On the other half it fell from 99/172 (57.6%) to 37/65 (56.9%) while leaving 107 comparisons unanswered. Both halves were already in the published aggregate study. This offers no evidence for a new automatic selection rule. Run `python validation/margin.py` after preparing inputs and running UTMOS.
 
 ## Reproduce specialist results
 

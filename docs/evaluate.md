@@ -32,6 +32,23 @@ earshot evaluate voice.wav --transcript "The train leaves at noon." --max-wer 0.
 
 For longer or sensitive scripts, replace the inline transcript with `--script line.txt` (UTF-8). The transcript selects speech recognition. Whisper small transcribes independently, then Earshot computes word edit distance divided by reference word count. An insertion-heavy result can exceed 1. The example threshold is illustrative. Check `checks.whisper.edits` for substitutions, insertions and deletions. Times are approximate seconds. Missing words use the adjacent recognized boundary, or null when none exists. English is the default. Use `--language` for other supported languages. Case and punctuation are normalized, numbers and abbreviations can differ, and word splitting assumes spaces. Use spoken forms. An edit may be a recognizer mistake. This checks the script, including in audio from a voice clone. It cannot prove a particular pronunciation or guarantee dialogue audibility.
 
+### Catch a dropped line
+
+A three-word omission in a hundred-word script can pass a 10% word error limit. Combine the overall check with limits for local omissions and explicit phrases.
+
+```sh
+earshot evaluate voice.wav --script approved.txt --max-wer 0.10 \
+  --max-missing-words 2 --require-phrase "terms apply"
+```
+
+- `--max-missing-words 2` allows up to two consecutive deletions. A run of three triggers `retry`. Substitutions can break a run, so use a phrase gate for a single crucial word.
+- Repeat `--require-phrase` for each phrase that matters. A phrase must appear at least as often in the recognition as in the script. Extra copies elsewhere can satisfy this count. The comparison uses contiguous normalized words, including overlapping matches. If the phrase is absent from the script, the command returns `error`.
+- `checks.whisper.omissions` includes the missing text, count, approximate boundary time and zero-based script word range with an exclusive end. `required_phrases` includes expected and heard counts. Reports can contain sensitive script text.
+
+Both rules are opt-in. Test on known-good renders before enabling retries. ASR can omit words, split compounds or normalize numbers differently. Use a retry budget.
+
+### Voice and recording quality
+
 ```sh
 earshot setup-models utmos dns speaker
 earshot evaluate line.wav --mos utmos dns --reference approved.wav --speaker

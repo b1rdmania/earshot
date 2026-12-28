@@ -95,3 +95,48 @@ class AgentTests(unittest.TestCase):
         y[::8000] = 1
         self.assertAlmostEqual(music(y)["bpm"], 120, delta=3)
         self.assertIsNone(music(y * 0)["key"])
+
+    @unittest.skipUnless(find_spec("rapidfuzz"), "speech extra")
+    def test_deletion_spans(self):
+        match = align("one two three four five six", [("three", 1, 2), ("five", 3, 4)])
+        self.assertEqual(match["longest_omission"], 2)
+        self.assertEqual(
+            [(s["text"], s["time"]) for s in match["omissions"]],
+            [("one two", 1), ("four", 3), ("six", 4)],
+        )
+        self.assertIsNone(align("missing", [])["omissions"][0]["time"])
+        self.assertEqual(
+            align("a b", [("a", 0, 1), ("z", 1, 2)])["longest_omission"], 0
+        )
+
+    @unittest.skipUnless(find_spec("rapidfuzz"), "speech extra")
+    @patch("earshot.agent.models.audio", return_value=[])
+    @patch(
+        "earshot.agent.models.words", return_value=[("go", 0, 0.2), ("now", 0.5, 0.7)]
+    )
+    def test_script_gates(self, *_):
+        script = ["--transcript", "Go all the way now", "--max-wer", "0.8"]
+        self.check_run(0, "pass", *script)
+        r = self.check_run(1, "retry", *script, "--max-missing-words", 2)
+        self.assertEqual(r["issues"][-1]["text"], "all the way")
+        self.check_run(0, "pass", *script, "--max-missing-words", 3)
+        r = self.check_run(
+            1, "retry", "--transcript", "Go now. Go now.", "--require-phrase", "GO now"
+        )
+        self.assertEqual(r["issues"][-1]["expected"], 2)
+        self.check_run(
+            1, "retry", "--transcript", "go later", "--require-phrase", "later"
+        )
+        self.check_run(
+            0,
+            "pass",
+            "--transcript",
+            "go now",
+            "--require-phrase",
+            "Go",
+            "--require-phrase",
+            "NOW!",
+        )
+        self.check_run(2, "error", *script, "--require-phrase", "absent")
+        self.check_run(2, "error", "--require-phrase", "go")
+        self.check_run(2, "error", *script, "--max-missing-words", -1)

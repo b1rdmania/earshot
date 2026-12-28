@@ -62,6 +62,15 @@ def parser():
     e.add_argument("--speaker", action="store_true")
     e.add_argument("--instruments", action="store_true")
     e.add_argument("--max-wer", type=float)
+    e.add_argument(
+        "--max-missing-words", type=int, help="Maximum consecutive script words omitted"
+    )
+    e.add_argument(
+        "--require-phrase",
+        action="append",
+        default=[],
+        help="Require every occurrence of this script phrase (repeatable)",
+    )
     e.add_argument("--max-duration-delta", type=float, metavar="SECONDS")
     e.add_argument("--max-bpm-delta", type=float)
     m = cmds.add_parser(
