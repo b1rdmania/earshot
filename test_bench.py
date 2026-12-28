@@ -9,7 +9,7 @@ from earshot.metrics import metrics
 from earshot.report import publish
 
 
-def first(path, question, candidate_labels):
+def first(path, question, candidate_labels, **kwargs):
     return [dict(label=w, score=p) for w, p in zip(candidate_labels, [0.7, 0.2, 0.1])]
 
 
@@ -57,7 +57,7 @@ class BenchTest(unittest.TestCase):
             compare(votes, report)
 
     def test_label_alignment(self):
-        def fixed(path, question, candidate_labels):
+        def fixed(path, question, candidate_labels, **kwargs):
             return [
                 dict(label=w, score=0.8 if w == "pack" else 0.1)
                 for w in candidate_labels
@@ -79,3 +79,9 @@ class BenchTest(unittest.TestCase):
         for pair in ("../back", "pack/pack", "pack/unclear", "pack"):
             with self.assertRaises(ValueError):
                 list(trials(self.folder, [pair]))
+
+    def test_repeat_word_is_rejected_before_inference(self):
+        from earshot.batch import intelligibility
+
+        with self.assertRaises(ValueError):
+            intelligibility(self.folder, ["pack/pack"])

@@ -39,30 +39,16 @@ def benchmark(folder, suite, **kwargs):
 
 def intelligibility(folder, pairs):
     """Score a flat directory of word.wav files for matched regression checks."""
-    from .bench import QUESTION
+    from .bench import QUESTION, word_pairs
 
     clips = {}
-    for entry in pairs:
-        pair = entry.split("/")
-        if len(pair) != 2 or any(
-            not word.isascii()
-            or not word.isalpha()
-            or not word.islower()
-            or word in ("unclear", "tie")
-            or word + ".wav" in clips
-            for word in pair
-        ):
-            raise ValueError("Use distinct lowercase word pairs")
-        for word in pair:
-            name = word + ".wav"
-            row = evaluate(
-                Path(folder) / name,
-                "custom",
-                question=QUESTION,
-                choices=pair + ["unclear"],
-            )
-            row["target"] = word
-            clips[name] = row
+    for word, pair in word_pairs(pairs).items():
+        name = word + ".wav"
+        row = evaluate(
+            Path(folder) / name, "custom", question=QUESTION, choices=pair + ["unclear"]
+        )
+        row["target"] = word
+        clips[name] = row
     return dict(suite="intelligibility", clips=clips)
 
 
@@ -99,7 +85,12 @@ def compare(base, candidate, target=None, tolerance=0):
             raise ValueError("Scoring settings differ")
         x, y = score(a, target), score(b, target)
         changes[name] = dict(
-            baseline=x, candidate=y, delta=y - x, regression=y - x < -tolerance - 1e-12
+            baseline=x,
+            candidate=y,
+            delta=y - x,
+            regression=y - x < -tolerance - 1e-12,
+            baseline_stable=a.get("stable"),
+            candidate_stable=b.get("stable"),
         )
     return dict(
         suite=base["suite"],

@@ -106,3 +106,17 @@ class Tests(unittest.TestCase):
         export(benchmark(self.folder, "signal"), self.folder)
         self.assertIn("=test&amp;", (self.folder / "report.html").read_text())
         self.assertIn("'=test&", (self.folder / "summary.csv").read_text())
+
+    def test_single_order_is_untested(self):
+        r = earshot.listen(self.clip, suite="music", order="fixed", backend=fake)
+        self.assertIsNone(r.stable)
+        self.assertIsNone(r.swing)
+
+    def test_tied_orders(self):
+        def tied(path, **opts):
+            return [dict(label=k, score=0.5) for k in opts["candidate_labels"]]
+
+        r = earshot.listen(self.clip, suite="activity", backend=tied)
+        self.assertIsNone(r.pick)
+        self.assertFalse(r.stable)
+        self.assertTrue(all(x["pick"] is None for x in r.runs))

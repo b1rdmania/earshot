@@ -39,6 +39,18 @@ def parser():
     cmds = p.add_subparsers(dest="cmd", required=True)
     cmds.add_parser("setup", help="Download and verify the optional Jev assets")
     cmds.add_parser("doctor", help="Check assets, GPU and the reference prediction")
+    m = cmds.add_parser(
+        "mix", help="Inspect original PCM channels and mono compatibility"
+    )
+    m.add_argument("path", type=Path)
+    m.add_argument("--seconds", type=float, default=5)
+    m.add_argument("--max-mono-loss", type=float, default=12)
+    m.add_argument(
+        "--fail-on",
+        nargs="+",
+        choices=["silence", "full_scale", "mono_loss", "mono_null"],
+        default=[],
+    )
     s = cmds.add_parser("studio", help="Launch the loopback-only browser interface")
     s.add_argument("--port", type=int, default=8765)
     s.add_argument("--no-open", action="store_true")
@@ -68,6 +80,11 @@ def parser():
             c.add_argument("--output", type=Path, default=Path("local/results"))
         if name == "compare":
             c.add_argument("candidate", type=Path)
+            c.add_argument(
+                "--json",
+                action="store_true",
+                help="Print a compact machine-readable comparison",
+            )
             c.add_argument("--target", help="Choice whose probability should increase")
             c.add_argument("--tolerance", type=float, default=0)
             c.add_argument("--fail-on-regression", action="store_true")
@@ -82,6 +99,14 @@ def parser():
 
 
 def run(a):
+    if a.cmd == "mix":
+        from .mix import inspect_mix
+
+        data = inspect_mix(a.path, a.seconds, a.max_mono_loss)
+        print(json.dumps(data, allow_nan=False))
+        return int(
+            any(set(a.fail_on).intersection(row["flags"]) for row in data["windows"])
+        )
     if a.cmd == "studio":
         from .studio import serve
 
@@ -116,6 +141,12 @@ def run(a):
         return
     if a.cmd == "report":
         data = json.loads(a.run.read_text())
+        if (
+            not isinstance(data, dict)
+            or "suite" not in data
+            or not ("changes" in data or "clips" in data)
+        ):
+            raise ValueError("Expected a batch or comparison run.json")
         export(data, a.output or a.run.parent)
         print((a.output or a.run.parent) / "report.html")
         return
@@ -129,6 +160,12 @@ def run(a):
     if a.cmd == "listen":
         print(json.dumps(evaluate(a.path, a.suite, **opts), indent=2))
         return
+    if (
+        a.cmd == "compare"
+        and a.suite not in ("quality", "naturalness", "intelligibility")
+        and not a.target
+    ):
+        raise ValueError("Use --target to specify the desired answer")
     if a.suite == "intelligibility":
         from .bench import build, DEFAULT
 
@@ -154,12 +191,20 @@ def run(a):
             data = compare(
                 data, benchmark(a.candidate, a.suite, **opts), a.target, a.tolerance
             )
-    if a.cmd == "compare":
+    export(data, a.output)
+    if a.cmd == "compare" and a.json:
+        print(
+            json.dumps(
+                {k: v for k, v in data.items() if k not in ("baseline", "candidate")},
+                allow_nan=False,
+            )
+        )
+    elif a.cmd == "compare":
         print(
             f"{data['regressions']} regressions, mean change {data['mean_delta']:+.4f}"
         )
-    export(data, a.output)
-    print(a.output / "report.html")
+    if a.cmd != "compare" or not a.json:
+        print(a.output / "report.html")
     if a.cmd == "compare" and a.fail_on_regression and data["regressions"]:
         return 1
 

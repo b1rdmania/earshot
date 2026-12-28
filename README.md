@@ -1,178 +1,80 @@
 # Earshot
 
-**Automated listening for audio developers.** Ask a question about a clip, compare two versions of a voice, or fail a build when a recording gets worse. Earshot works locally and includes a browser studio, Python API, CLI and blind listening tests.
+[![Tests](https://github.com/b1rdmania/earshot/actions/workflows/test.yml/badge.svg)](https://github.com/b1rdmania/earshot/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/b1rdmania/earshot)](https://github.com/b1rdmania/earshot/releases/latest)
+[![Code licence](https://img.shields.io/badge/code-MIT-18775b)](LICENSE)
 
-| Task | Start here | Requirements |
-|---|---|---|
-| Inspect levels or run a blind listening study | [Studio](#studio) or [blind tests](#make-a-blind-test) | Python 3.11+ and a browser |
-| Classify audio or rate speech | [Core](#core) | Apple Silicon, Metal and Jev-Tiny |
-| Catch regressions in a folder of renders | [Bench](#bench) | Jev-Tiny for model judgements |
-| Evaluate a live input | [Windows](#live-input) | Studio or PCM on stdin |
+**Give your agent ears.** Earshot checks audio after a render, pinpoints changes and returns JSON your build can act on. Open Studio when you want to hear the difference yourself.
 
-**Licensing** · Earshot code is [MIT](LICENSE). Optional [Jev weights](notices/LICENSE) have separate CC BY-NC-SA 4.0 terms that restrict commercial use. This repository contains no weights, study results or recordings.
+![Earshot Studio showing the waveform and six-order results for a sea-wave recording](docs/studio.png)
 
-## Install
+[Quick demo](#try-it-in-30-seconds) · [Agent checks](#automate-the-check) · [Music](docs/guide.md#music) · [Speech](docs/guide.md#make-a-blind-test) · [Full guide](docs/guide.md)
 
-From a checkout with [uv](https://docs.astral.sh/uv/) installed, run these commands in the same shell. The base package uses only the Python standard library.
+## Try it in 30 seconds
+
+The demo needs Python 3.11+ and no model, audio download or API key.
 
 ```sh
 git clone https://github.com/b1rdmania/earshot.git
 cd earshot
-uv venv --python 3.13
-source .venv/bin/activate
-uv pip install .
-earshot studio
+python3 -m examples.demo
 ```
 
-## Studio
+It creates a two-second stereo test signal and flips the polarity of the right channel halfway through. Both sections have the same peak level. The second disappears in mono.
 
-Drop one or more audio files on the waveform panel and select **Analyze clips**. Pick a filename to replay it, review side-by-side measurements and export the session as JSON. The browser decodes supported formats to mono 16 kHz PCM16, up to 60 seconds and 32 MB per file. Peak, RMS, DC offset and full-scale sample counts describe that converted signal. A full-scale sample alone cannot establish clipping in the source.
+```text
+0.0–1.0 s  -12.04 dBFS  ok
+1.0–2.0 s  -12.04 dBFS  mono_null
+```
 
-Studio binds to 127.0.0.1 and writes temporary WAVs only for analysis. Stop the server with Ctrl+C. Use `earshot studio --no-open --port 8879` to choose a port and skip launching a browser. Keep it on loopback. There is no hosted service.
+Run `python3 -m earshot studio` to inspect your own clips in a local browser. Drop in a file and choose **Analyze clips**. Studio measures the decoded mono signal. Use the CLI for stereo checks on the original file.
 
-## Enable the optional model
+## Automate the check
 
-On an Apple Silicon Mac with Metal, curl and FFmpeg, review the [weight licence](notices/LICENSE) before continuing. From the activated environment, install the pinned inference wheels. The local tokenizer needs no Hub integration.
+Run this after each export. Earshot reads the whole WAV in windows and prints JSON with timestamps. Choose which findings should stop the build.
 
 ```sh
-uv pip install --only-binary :all: --no-deps -r requirements.txt
-earshot setup
-earshot doctor
-earshot listen local/tiny/waves16.wav --suite custom --order fixed \
-  --question 'Which sound is most prominent in audio_0?' --choices 'sea waves' dog
+python3 -m earshot mix master.wav --seconds 1 --fail-on mono_null mono_loss
 ```
 
-Setup downloads about 1.9 GB from a [pinned official snapshot](https://huggingface.co/FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny/tree/9d1c31040040095f59c4dd2d9c2b05c1be824ef6). It verifies SHA-256 digests and converts the reference recording. Earshot uses MLX and a Metal kernel. It never imports code from the checkpoint. After setup, scoring runs offline. The default model directory is `local/tiny` relative to your working directory. To share one cache between projects, set `EARSHOT_MODEL_DIR` to an absolute path before setup and use the same setting for inference.
+**Exit codes** · 0 means the check ran without a blocking finding. 1 means a selected check failed. 2 means Earshot could not evaluate the input. An agent should report the failed windows and preserve the original audio.
 
-The doctor checks the authors’ published sea-wave probability of 0.9978 within 0.001. This checks one example. Full numerical parity and agreement with listeners remain unverified.
+For speech, compare a new render with an approved baseline. After [setting up Jev-Tiny](docs/guide.md#enable-the-optional-model), put `pack.wav` and `back.wav` in each directory.
 
-## Core
+```sh
+earshot compare baseline candidate --suite intelligibility --pairs pack/back \
+  --tolerance 0.05 --fail-on-regression --json
+```
+
+Earshot checks every ordering of the two words and “unclear”. If the mean probability of the intended word drops by more than five percentage points on either clip, the command returns 1. The JSON includes both scores and whether each answer held across all six orders.
+
+## Ask about music or speech
+
+With the optional model, ask about vocals, instruments, emphasis or pronunciation. You can also supply your own question and choices.
 
 ```python
 import earshot
 
-result = earshot.listen(
-    "recording.wav",
-    question="What is most prominent in audio_0?",
-    choices=["speech", "music", "traffic", "silence"],
-)
+result = earshot.listen("excerpt.wav", suite="music")
 print(result.probabilities, result.stable)
-print(earshot.inspect_audio("recording.wav"))
 ```
 
-Use mono PCM16 WAVs at 16 kHz for the CLI and API. Each clip must have 201 to 960,000 samples. For example, convert with `ffmpeg -i original.flac -ar 16000 -ac 1 recording.wav`. Model prompts and audio must fit in 2,048 tokens.
+Use a 16 kHz mono PCM16 WAV up to 60 seconds for the model. [Stream longer tracks](docs/guide.md#music) in windows. Treat model labels as suggestions. Even an instrument prompt with a “no music” option misidentified ocean waves. For critical decisions, replay the flagged clips or [run a blind test](docs/guide.md#make-a-blind-test).
 
-| Suite | Method |
-|---|---|
-| signal | Direct measurements, no model |
-| classify, events, activity | Choice among sound categories, events or speech presence |
-| defects | Experimental choice of audible defect or none |
-| prosody | Experimental pitch-direction judgement |
-| pronunciation, emphasis | Supply competing pronunciations or words with `--choices` |
-| quality, naturalness | Ordered score head, probability-weighted rating from 1 to 5 |
-| speaker | Provide the first recording with `--reference`. Experimental two-clip similarity judgement. Never use this for identity or access decisions. |
-| custom | Supply `--question` and `--choices` |
-| intelligibility | Dedicated word-pair bench with blind playback |
+## Performance
 
-```sh
-earshot listen voice.wav --suite emphasis --choices blue cup table unclear
-earshot listen voice.wav --suite speaker --reference reference.wav
-earshot listen voice.wav --suite pronunciation --choices sip zip unclear
-```
+On an Apple M3 with 24 GB RAM, using the [five-second sea-wave example](notices/AUDIO_CREDITS.md), the first prediction took **3.06 s** including model loading and checksum verification.
 
-Choice tasks use all permutations for two or three labels and cyclic rotations for larger sets by default. Use `--order all` for exhaustive tests up to four labels or `--order fixed` for one pass. Ordinal levels always keep their semantic order. A single pass cannot measure position bias. Studio supports up to 12 labels, the API up to 64 choices or 10 rating levels. Model probabilities depend on the prompt and alternatives. Ratings are experimental and have no human calibration.
+| Warm call | Median | Runs |
+|---|---:|---:|
+| Signal measurements | 21.9 ms | 15 |
+| Jev, one answer order | 185.6 ms | 10 |
+| Jev, both answer orders | 417.6 ms | 10 |
 
-For a different backend, pass a callable as `backend=` to `listen`. It receives the clip path plus keyword arguments `question`, `candidate_labels`, `reference_path` and `ordinal`. Return one dictionary per label with keys `label` and `score`. Scores must be nonnegative and sum to one. See [the test backend](test_core.py).
+[Reproduce the benchmark](examples/benchmark.py) with `python -m examples.benchmark` after setup. Measurements used Python 3.13.17 and MLX 0.33.0, repeating the same clip with cached audio features. New recordings require encoding.
 
-## Bench
+## Privacy and licensing
 
-Use matching relative WAV filenames under two folders for comparisons. These commands evaluate new recordings and write local reports.
+Audio stays on your machine. Blind-test HTML embeds recordings, so share it deliberately. The [MIT code](LICENSE) supports signal checks and blind tests without a model. Optional Jev inference needs Apple Silicon and Metal. The [weights](notices/LICENSE) have separate **CC BY-NC-SA 4.0** terms restricting commercial use.
 
-```sh
-earshot bench ./voices --suite quality --output local/quality
-earshot compare ./baseline ./candidate --suite quality --tolerance 0.25 \
-  --fail-on-regression --output local/check
-earshot report local/check/run.json
-```
-
-The default comparison is speech quality. The CLI writes **report.html**, **summary.csv** and **run.json** with the underlying predictions and hashes. The report command rebuilds HTML and CSV from that JSON without the GPU. Use separate output folders to preserve runs. Choice comparisons require a desired label, for example `--suite defects --target none`. Tolerances are rating points or probability fractions. A drop larger than the tolerance on **any** clip triggers exit code 1 with `--fail-on-regression`. Success returns 0. Invalid commands and input errors return 2.
-
-For word-pair comparisons, put the requested target WAVs directly in each directory. Each file is scored against its own intended word. Extra files are ignored in this mode.
-
-```sh
-earshot compare ./baseline ./candidate --suite intelligibility --pairs pack/back \
-  --tolerance 0.05 --fail-on-regression
-```
-
-## Live input
-
-In Studio, select a task and click **Start live listening**. Grant microphone access only when you want to listen. Studio scores two-second windows, skips new windows while the model is busy and retains the latest window. Stop the microphone with the same button. Paired speaker checks require files.
-
-For pipelines, feed raw signed little-endian mono PCM16 at 16 kHz on stdin. Each complete non-overlapping window produces a JSON line. The final partial window is dropped. The model processes windows independently, so latency depends on hardware and answer count. This is windowed inference without a streaming model cache.
-
-```sh
-ffmpeg -v error -i long.wav -ar 16000 -ac 1 -f s16le - | earshot stream --suite activity --seconds 2
-```
-
-## Make a blind test
-
-Use Python 3.11 or later. Record or render two sentences such as “I said pack” and “I said back”. Use mono 16 kHz, 16-bit PCM WAV files, up to 60 seconds each. Keep the lead-in and recording conditions consistent.
-
-Put one folder per voice or version under `local/clips`. A single voice is enough. Each folder needs one file per target word.
-
-```text
-local/clips/
-  baseline/
-    pack.wav
-    back.wav
-  candidate/
-    pack.wav
-    back.wav
-```
-
-```sh
-earshot bench local/clips --pairs pack/back --blind-only
-```
-
-Open **local/results/Listen.html** in a browser. Listen, vote, and download the results before closing the tab. The page shuffles clips and word choices. It hides answers in the interface until the last vote, although the page source contains the answers.
-
-For a larger study, add more files and pass `--pairs pack/back sip/zip`. Use distinct lowercase English words. Without this option, the bench expects pack/back, coat/goat, fan/van, sip/zip and cheap/jeep. A human control works like any other voice folder.
-
-**Privacy** · Generated HTML embeds your recordings. Keep reports and votes private unless you intend to share them. The default `local/` folder is ignored by Git. Use `--output local/run-02` to keep successive runs separate. Reusing a directory replaces reports with the same names.
-
-Remove `--blind-only` to score the same study with Jev. This study has its own report format.
-
-| Output under local/results | Contents |
-|---|---|
-| Probabilities.html | Filter by voice or pair, play a clip and expand the word to inspect all six orders |
-| Jev.html | Blind test with Jev scores revealed after voting |
-| jev.json | Per-order probabilities, input hashes, model revision and question |
-| probabilities.csv | Per-clip metrics as fractions |
-| results.md | Summary by voice and word pair |
-
-Compare downloaded votes with the same set of clips. Earshot checks the audio hashes and labels before counting agreement.
-
-```sh
-python3 compare.py ~/Downloads/listening-results.json local/results/jev.json
-```
-
-## Read the scores
-
-Each clip gets three possible answers, the target word, its rival and “unclear”. Earshot scores all six permutations, then averages each label’s probability. The largest mean wins. These are model preferences among the supplied choices. They do not estimate the fraction of people who will understand a word.
-
-- **Gap** subtracts the rival probability from the target probability. A negative gap means the rival scored higher.
-- **Swing** is the range of target probabilities across orders. A large swing warrants a listen even if the target wins.
-- **Stable** means the same answer led in every order. That answer can still be wrong.
-- **Entropy** measures how evenly the three mean probabilities are distributed, from zero to one. A confident “unclear” can have low entropy.
-
-For regression checks, keep the words, prompt, signal preparation and model revision fixed. Review changes clip by clip. Never treat a choice score alone as proof of intelligibility or physical accuracy.
-
-## Development
-
-Run `python3 -m unittest -v` without any model. Use `python3 check_kernel.py` in the native environment to compare the Metal recurrence to NumPy. The larger Jev model is outside this implementation.
-
-## Credits
-
-Earshot is an independent implementation informed by [Qwen-Audio-Jev](https://github.com/QwenAudio/Qwen-Audio-Jev) and its published model interface. The [MLX port by vanch007](https://github.com/vanch007/mlx-qwen-audio-jev) inspired this project. Earshot has no runtime dependency on that port.
-
-See the [upstream notices](notices/THIRD_PARTY_NOTICES.md) and [reference audio credits](notices/AUDIO_CREDITS.md). The setup command resamples the sea-wave recording by ikbenraar to mono 16 kHz for local testing.
+[Credits and upstream projects](docs/guide.md#credits) · [Releases](https://github.com/b1rdmania/earshot/releases)

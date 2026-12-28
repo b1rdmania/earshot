@@ -12,11 +12,27 @@ from pathlib import Path
 from statistics import fmean
 
 from .assets import REV
+from .metrics import summarize, winner
 
 SUITES = {
     "classify": (
         "What is most prominent in audio_0?",
         ["speech", "music", "environmental sound", "silence"],
+    ),
+    "music": (
+        "Which best describes the music in audio_0?",
+        ["instrumental music", "music with singing or rap", "no music", "unclear"],
+    ),
+    "instruments": (
+        "Which instrument family is most prominent in audio_0? Choose no music if none is playing.",
+        [
+            "drums or percussion",
+            "guitar or bass",
+            "keys or synth",
+            "orchestral instruments",
+            "other or unclear",
+            "no music",
+        ],
     ),
     "events": (
         "Which event is most prominent in audio_0?",
@@ -89,8 +105,8 @@ class Result:
     probabilities: dict
     pick: str | None
     entropy: float
-    swing: float
-    stable: bool
+    swing: float | None
+    stable: bool | None
     expected_rating: float | None
     runs: list
     question: str
@@ -164,6 +180,25 @@ def listen(
     ref_hash = inspect_audio(reference)["sha256"] if reference is not None else None
     schedule = _schedule(labels, "fixed" if ordinal else order)
     model = engine() if backend is None else backend
+    runs = score_orders(model, path, question, schedule, reference, ordinal)
+    probs, top, entropy, ranges, stable = summarize(labels, runs)
+    return Result(
+        probs,
+        top,
+        entropy,
+        max(ranges.values()) if ranges else None,
+        stable,
+        sum(i * probs[w] for i, w in enumerate(labels, 1)) if ordinal else None,
+        runs,
+        question,
+        suite,
+        "jev-tiny@" + REV if backend is None else getattr(model, "name", "custom"),
+        signal,
+        ref_hash,
+    )
+
+
+def score_orders(model, path, question, schedule, reference=None, ordinal=False):
     runs = []
     for seq in schedule:
         result = model(
@@ -175,34 +210,11 @@ def listen(
         )
         scores = {r["label"]: float(r["score"]) for r in result}
         if (
-            len(result) != len(labels)
-            or set(scores) != set(labels)
+            len(result) != len(seq)
+            or set(scores) != set(seq)
             or not all(0 <= p <= 1 for p in scores.values())
             or not math.isclose(sum(scores.values()), 1, abs_tol=1e-5)
         ):
             raise ValueError("Invalid backend probabilities")
-        runs.append(dict(labels=list(seq), scores=scores))
-    probs = {w: fmean(r["scores"][w] for r in runs) for w in labels}
-
-    def winner(s):
-        top = [w for w in s if s[w] == max(s.values())]
-        return top[0] if len(top) == 1 else None
-
-    top = winner(probs)
-    spread = max(
-        max(v) - min(v) for v in ([r["scores"][w] for r in runs] for w in labels)
-    )
-    return Result(
-        probs,
-        top,
-        -sum(p * math.log(p) for p in probs.values() if p) / math.log(len(labels)),
-        spread,
-        top is not None and all(winner(r["scores"]) == top for r in runs),
-        sum(i * probs[w] for i, w in enumerate(labels, 1)) if ordinal else None,
-        runs,
-        question,
-        suite,
-        "jev-tiny@" + REV if backend is None else getattr(model, "name", "custom"),
-        signal,
-        ref_hash,
-    )
+        runs.append(dict(labels=list(seq), scores=scores, pick=winner(scores)))
+    return runs

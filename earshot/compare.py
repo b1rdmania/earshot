@@ -11,7 +11,9 @@ def compare(votes, report):
         raise ValueError("Expected a complete session")
     agreement = changed = correct = 0
     for vote in votes:
-        row = models.pop(vote["id"])
+        row = models.pop(vote["id"], None)
+        if row is None:
+            raise ValueError("Duplicate or unknown clip")
         if any(row[k] != vote[k] for k in ("sha256", "target", "pair", "voice")):
             raise ValueError("Study mismatch")
         if vote["heard"] not in row["pair"] + ["unclear"]:

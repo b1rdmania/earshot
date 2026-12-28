@@ -2,4 +2,6 @@
 
 from .core import Result, listen, inspect_audio, SUITES
 
-__all__ = ["Result", "listen", "inspect_audio", "SUITES"]
+from .mix import inspect_mix
+
+__all__ = ["inspect_mix", "Result", "listen", "inspect_audio", "SUITES"]

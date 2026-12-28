@@ -85,7 +85,7 @@ td,th{text-align:start;padding:10px;border-block-end:1px solid var(--edge);overf
 </main>
 <script>
 const presets=/*SUITES*/, $=s=>document.querySelector(s);
-const names={signal:'Signal levels',classify:'Audio classification',events:'Sound events',defects:'Audible defects',prosody:'Pitch direction',emphasis:'Word emphasis',pronunciation:'Pronunciation',quality:'Speech quality',naturalness:'Naturalness',speaker:'Speaker consistency',activity:'Speech activity',custom:'Custom question'};
+const names={signal:'Signal levels',classify:'Audio classification',music:'Music & vocals',instruments:'Instrument families (experimental)',events:'Sound events',defects:'Audible defects',prosody:'Pitch direction',emphasis:'Word emphasis',pronunciation:'Pronunciation',quality:'Speech quality',naturalness:'Naturalness',speaker:'Speaker consistency',activity:'Speech activity',custom:'Custom question'};
 const suite=$('#suite'), player=$('audio'), statusLine=$('#status'), items=[];
 let selected=0,busy=false,live=false,mic=null,context=null,session=0;
 for(const key in names)suite.add(new Option(names[key],key));
@@ -98,6 +98,7 @@ function config(){
  const rating=['quality','naturalness'].includes(suite.value);
  $('#orderLabel').hidden=rating;
  $('#note').textContent=rating?'Ordered levels run once, lowest to highest. Experimental model rating.':'Jev scores are relative to the supplied options. These tasks are experimental.';
+ if(suite.value==='instruments')$('#note').textContent='Use known music clips only. Jev can assign instruments to background sounds.';
  $('#hint').textContent=suite.value==='speaker'?'The first clip is the reference. Add another clip to compare.':'Add multiple recordings to compare them.';
  reset()
 }
@@ -154,11 +155,12 @@ function render(){
  }
  const scored=items.filter(i=>i.result);
  if(scored.length>1){
-  const headings=['Recording','Peak','RMS','Top answer','Rating',...Object.keys(scored[0].result.probabilities||{})];
+  const keys=Object.keys(scored[0].result.probabilities||{});
+  const headings=['Recording','Peak','RMS','Top answer','Rating',...keys];
   const tr=table.insertRow();for(const title of headings)tr.append(element('th',title));
   for(const {name,result:v} of scored){
    const row=table.insertRow();
-   for(const x of [name,db(v.signal.peak_dbfs),db(v.signal.rms_dbfs),v.pick||'—',v.expected_rating?.toFixed(2)||'—',...Object.values(v.probabilities||{}).map(pct)])row.insertCell().textContent=x
+   for(const x of [name,db(v.signal.peak_dbfs),db(v.signal.rms_dbfs),v.pick||'—',v.expected_rating?.toFixed(2)||'—',...keys.map(k=>pct(v.probabilities[k]))])row.insertCell().textContent=x
   }
  }
 }

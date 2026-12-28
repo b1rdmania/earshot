@@ -63,7 +63,7 @@ class Tiny:
         with np.load(ROOT / "mel_filters.npz", allow_pickle=False) as archive:
             self.filters = archive["mel_128"]
         self.w = mx.load(str(ROOT / "part-00001.safetensors"))
-        self.last = None
+        self.embeddings = {}
 
     def weight(self, name):
         w = self.w[name]
@@ -216,10 +216,14 @@ class Tiny:
         parts = [table[mx.array(ids)].astype(mx.float32)]
         for clip in paths:
             key = sha256(Path(clip).read_bytes()).digest()
-            if key != self.last:
-                self.audio = self.encode(clip)
-                self.last = key
-            parts.extend([table[248070:248071], self.audio, table[248071:248072]])
+            # Two entries keep the reference and comparison through order swaps.
+            if key not in self.embeddings:
+                if len(self.embeddings) == 2:
+                    self.embeddings.pop(next(iter(self.embeddings)))
+                self.embeddings[key] = self.encode(clip)
+            parts.extend(
+                [table[248070:248071], self.embeddings[key], table[248071:248072]]
+            )
         parts.append(table[248066:248067])
         x = mx.concatenate([a.astype(mx.float32) for a in parts])
         if len(x) > 2048:

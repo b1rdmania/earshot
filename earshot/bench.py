@@ -2,11 +2,9 @@
 
 import argparse
 import base64
-import hashlib
 import json
-import math
 import re
-import wave
+from .core import score_orders, inspect_audio
 from pathlib import Path
 
 from earshot.assets import REV
@@ -20,8 +18,7 @@ QUESTION = (
 DEFAULT = ["pack/back", "coat/goat", "fan/van", "sip/zip", "cheap/jeep"]
 
 
-def trials(folder, pairs):
-    """Read one directory per voice, with one WAV per target."""
+def word_pairs(pairs):
     words = {}
     for entry in pairs:
         pair = entry.split("/")
@@ -35,10 +32,17 @@ def trials(folder, pairs):
             ):
                 raise ValueError(f"Invalid or duplicate word: {word}")
             words[word] = pair
+    if not words:
+        raise ValueError("Supply at least one pair")
+    return words
+
+
+def trials(folder, pairs):
+    words = word_pairs(pairs)
     voices = sorted(
         p for p in folder.iterdir() if p.is_dir() and not p.name.startswith(".")
     )
-    if not voices or not words:
+    if not voices:
         raise ValueError("Supply at least one voice subfolder and one pair")
     for voice in voices:
         if (
@@ -48,45 +52,20 @@ def trials(folder, pairs):
             raise ValueError(f"Invalid voice name: {voice.name}")
         for word, pair in words.items():
             wav = voice / (word + ".wav")
-            with wave.open(str(wav)) as f:
-                if (
-                    f.getparams()[:3] != (1, 2, 16000)
-                    or not 200 < f.getnframes() <= 960000
-                ):
-                    raise ValueError(
-                        f"Expected 16 kHz mono PCM16, 201 samples to 60 s: {wav}"
-                    )
-                if len(f.readframes(f.getnframes())) != 2 * f.getnframes():
-                    raise ValueError(f"Truncated audio: {wav}")
+            signal = inspect_audio(wav)
             raw = wav.read_bytes()
             yield dict(
                 id=wav.relative_to(folder).as_posix(),
                 voice=voice.name,
                 target=word,
                 pair=pair,
-                sha256=hashlib.sha256(raw).hexdigest(),
+                sha256=signal["sha256"],
                 audio=base64.b64encode(raw).decode(),
             )
 
 
 def predict(row, classify, folder):
-    runs = []
-    for labels in orders(row["pair"]):
-        results = classify(
-            str(folder / row["id"]), question=QUESTION, candidate_labels=labels
-        )
-        scores = {x["label"]: x["score"] for x in results}
-        if (
-            len(results) != 3
-            or set(scores) != set(labels)
-            or not all(0 <= p <= 1 for p in scores.values())
-            or not math.isclose(sum(scores.values()), 1, abs_tol=1e-5)
-        ):
-            raise ValueError("Invalid Jev probabilities")
-        runs.append(
-            dict(labels=labels, scores=scores, pick=max(scores, key=scores.get))
-        )
-    return runs
+    return score_orders(classify, folder / row["id"], QUESTION, orders(row["pair"]))
 
 
 def build(folder, pairs, output, native=False):
