@@ -3,12 +3,12 @@ import json
 import tempfile
 import unittest
 import wave
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.util import find_spec
 from pathlib import Path
 from unittest.mock import patch
 
-from earshot.agent import align, music
+from earshot.agent import align
 from earshot.cli import parser, run
 from earshot.specialists import weights
 
@@ -44,13 +44,29 @@ class AgentTests(unittest.TestCase):
         )
         self.check_run(0, "pass", "--reference", self.ref, "--max-duration-delta", 0.5)
 
+    def test_retired_options_are_rejected(self):
+        for args in [
+            ["evaluate", "voice.wav", "--profile", "music"],
+            ["evaluate", "voice.wav", "--instruments"],
+            ["evaluate", "voice.wav", "--max-bpm-delta", "3"],
+            ["listen", "voice.wav", "--suite", "instruments"],
+            ["listen", "voice.wav", "--suite", "music"],
+            ["setup-models", "yamnet"],
+        ]:
+            with (
+                self.subTest(args=args),
+                redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as error,
+            ):
+                parser().parse_args(args)
+            self.assertEqual(error.exception.code, 2)
+
     def test_invalid(self):
         for args in [
             ("--max-wer", 0),
             ("--speaker",),
-            ("--max-bpm-delta", 1),
             ("--profile", "speech"),
-            ("--profile", "music", "--transcript", "hello"),
+            ("--profile", "mix", "--transcript", "hello"),
             ("--max-duration-delta", "nan", "--reference", self.ref),
         ]:
             self.check_run(2, "error", *args)
@@ -64,11 +80,6 @@ class AgentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Checksum"):
                 weights(self.root, "dns")
             fetch.assert_not_called()
-
-    @patch("earshot.agent.models.audio", return_value=[])
-    @patch("earshot.agent.music", return_value={"bpm": None})
-    def test_unknown_tempo_blocks_requested_gate(self, *_):
-        self.check_run(1, "retry", "--reference", self.ref, "--max-bpm-delta", 3)
 
     @unittest.skipUnless(find_spec("rapidfuzz"), "speech extra")
     @patch("earshot.agent.models.audio", return_value=[])
@@ -86,15 +97,6 @@ class AgentTests(unittest.TestCase):
         script.write_text("it's two")
         self.check_run(0, "pass", "--script", script, "--max-wer", 0)
         self.check_run(0, "pass", "--transcript", "it's two", "--max-wer", 0)
-
-    @unittest.skipUnless(find_spec("librosa"), "music extra")
-    def test_beat(self):
-        import numpy as np
-
-        y = np.zeros(160000, dtype="float32")
-        y[::8000] = 1
-        self.assertAlmostEqual(music(y)["bpm"], 120, delta=3)
-        self.assertIsNone(music(y * 0)["key"])
 
     @unittest.skipUnless(find_spec("rapidfuzz"), "speech extra")
     def test_deletion_spans(self):

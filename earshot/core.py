@@ -17,22 +17,7 @@ from .metrics import summarize, winner
 SUITES = {
     "classify": (
         "What is most prominent in audio_0?",
-        ["speech", "music", "environmental sound", "silence"],
-    ),
-    "music": (
-        "Which best describes the music in audio_0?",
-        ["instrumental music", "music with singing or rap", "no music", "unclear"],
-    ),
-    "instruments": (
-        "Which instrument family is most prominent in audio_0? Choose no music if none is playing.",
-        [
-            "drums or percussion",
-            "guitar or bass",
-            "keys or synth",
-            "orchestral instruments",
-            "other or unclear",
-            "no music",
-        ],
+        ["speech", "environmental sound", "silence"],
     ),
     "events": (
         "Which event is most prominent in audio_0?",

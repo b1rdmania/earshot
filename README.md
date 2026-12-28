@@ -4,19 +4,19 @@
 [![Release](https://img.shields.io/github/v/release/b1rdmania/earshot)](https://github.com/b1rdmania/earshot/releases/latest)
 [![Code licence](https://img.shields.io/badge/code-MIT-18775b)](LICENSE)
 
-**Test audio before your agent ships it.** Check a voiceover against its script, catch stereo that vanishes in mono, or compare a new mix with a reference. Earshot runs locally and returns timestamped JSON and a build exit code.
+**Test voiceovers before your agent ships them.** Check a voiceover against its script, catch stereo that vanishes in mono, or compare a new take with an approved recording. Earshot runs locally and returns timestamped JSON and a build exit code.
 
 [Agent guide](docs/evaluate.md) · [Reliability results](validation/README.md) · [Jev study](validation/jev.md)
 
 ```sh
-python3 -m earshot evaluate master.wav --seconds 1 --fail-on mono_null mono_loss
+python3 -m earshot evaluate voice.wav --seconds 1 --fail-on mono_null mono_loss
 ```
 
-This check needs only Python 3.11+. Add speech or music analysis separately. Studio is optional.
+This check needs only Python 3.11+. Add transcription and voice checks separately. Studio is optional.
 
 ![Earshot Studio showing the waveform and six-order results for a sea-wave recording](docs/studio.png)
 
-[Quick demo](#try-it-in-30-seconds) · [Agent checks](#automate-the-check) · [Music](docs/guide.md#music) · [Speech](docs/guide.md#make-a-blind-test) · [Full guide](docs/guide.md)
+[Quick demo](#try-it-in-30-seconds) · [Agent checks](#automate-the-check) · [Signal checks](docs/guide.md#signal-checks) · [Speech](docs/guide.md#make-a-blind-test) · [Full guide](docs/guide.md)
 
 ## Try it in 30 seconds
 
@@ -42,7 +42,7 @@ Run `python3 -m earshot studio` to inspect your own clips in a local browser. Dr
 Run this after each export. Earshot reads the whole WAV in windows and prints JSON with timestamps. Choose which findings should stop the build.
 
 ```sh
-python3 -m earshot mix master.wav --seconds 1 --fail-on mono_null mono_loss
+python3 -m earshot mix voice.wav --seconds 1 --fail-on mono_null mono_loss
 ```
 
 **Exit codes** · 0 means the check ran without a blocking finding. 1 means a selected check failed. 2 means Earshot could not evaluate the input. An agent should report the failed windows and preserve the original audio.
@@ -65,18 +65,18 @@ earshot evaluate voice.wav --script approved.txt --max-wer 0.10 \
 
 [Read the script policy](docs/evaluate.md#catch-a-dropped-line) before enabling automatic retries.
 
-## Ask about music or speech
+## Check speech with Jev
 
-With the optional model, ask about vocals, instruments, emphasis or pronunciation. You can also supply your own question and choices.
+With the optional model, ask about pitch, emphasis or pronunciation. You can also supply your own question and choices.
 
 ```python
 import earshot
 
-result = earshot.listen("excerpt.wav", suite="music")
+result = earshot.listen("excerpt.wav", suite="prosody")
 print(result.probabilities, result.stable)
 ```
 
-Use a 16 kHz mono PCM16 WAV up to 60 seconds for the model. [Stream longer tracks](docs/guide.md#music) in windows. Treat model labels as suggestions. Even an instrument prompt with a “no music” option misidentified ocean waves. For critical decisions, replay the flagged clips or [run a blind test](docs/guide.md#make-a-blind-test).
+Use a 16 kHz mono PCM16 WAV up to 60 seconds for the model. [Stream longer recordings](docs/guide.md#signal-checks) in windows. Treat model labels as suggestions. For critical decisions, replay the flagged clips or [run a blind test](docs/guide.md#make-a-blind-test).
 
 ## Performance
 

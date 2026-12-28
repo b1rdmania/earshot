@@ -1,10 +1,10 @@
 # Earshot 0.3.0 reliability study
 
-**Use the current model for triage. Keep speech ratings and instrument labels out of automatic acceptance decisions.** An agent can process the recordings without a human in the loop. The decision to trust a score needs separate evidence for each task.
+**Use the current model for triage. Keep speech ratings out of automatic acceptance decisions.** An agent can process the recordings without a human in the loop. The decision to trust a score needs separate evidence for each task.
 
 [Rerun instructions and specialist comparison](README.md)
 
-The local Apple Silicon run used Earshot commit 4fdb0d9, Jev-Tiny revision 9d1c31040040095f59c4dd2d9c2b05c1be824ef6 and MLX float32. All 620 test inputs passed hash checks against the scored WAVs. Ten speech excerpts reuse human recordings from the speech study. 1,120 clip-task results required 1,840 model evaluations. Repeated answer orders are sensitivity checks, not independent samples.
+The local Apple Silicon run used Earshot commit 4fdb0d9, Jev-Tiny revision 9d1c31040040095f59c4dd2d9c2b05c1be824ef6 and MLX float32. The speech subset covers 540 hash-checked inputs, 1,020 clip-task results and 1,320 model evaluations. Repeated answer orders are sensitivity checks, not independent samples.
 
 ## Agent decisions
 
@@ -13,8 +13,6 @@ The local Apple Silicon run used Earshot commit 4fdb0d9, Jev-Tiny revision 9d1c3
 | Naturalness | 235/692 non-tied comparisons matched human preference (34.0%) | Do not promote, reject or optimize a voice with this score |
 | Intelligibility rating | 266/646 matched (41.2%) | Do not substitute the five-level rating for a transcription test |
 | Isolated digit choice | 49/60 correct. The same answer led in every order for 39 clips, of which 38 were correct | A promising flag for constrained tasks. Check on new speakers and confusable words before setting a threshold |
-| Piano vs speech | General classification 20/20. The music preset identified 10/10 piano excerpts and returned no music for 9/10 speech excerpts | Trial as a routing hint only |
-| Instrument family | 34/60 correct. Among 52 stable predictions, 21 were still wrong | Do not use automatically to tag or reject recordings |
 
 ## Human ratings of speech
 
@@ -47,20 +45,6 @@ Averaging repeated votes by the same worker on the same clip before computing th
 ## Word recognition
 
 The [Free Spoken Digit Dataset](https://github.com/Jakobovski/free-spoken-digit-dataset/tree/26eb9aaf76e81b692f806f9140c2d2777410d7a1) uses speaker and digit labels. We took test index 0 for every digit from six speakers. Each trial offered a pair (zero/one, two/three, four/five, six/seven or eight/nine) plus unclear. We averaged all six permutations. Earshot gave seven unclear answers and four wrong words, including three instances of three heard as two. Per-speaker accuracy ranged from 5/10 to 9/10. Restricting to stable cases gave 97.4% accuracy at 65% coverage, leaving 21 unanswered. This is exploratory selection on the same sample, not a validated deployment threshold.
-
-## Music
-
-The references here are creator-supplied instrument labels and recording metadata. They support identification checks. They do not measure listener preference, musical quality or production quality.
-
-[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2) provides CC0 isolated instrument samples. We selected 20 keys, 20 percussion and 20 orchestral samples by stratified random selection (seed 2026). Six cyclic rotations of the stock six choices gave the following top answers. The expected label was the most specific applicable family. The broader orchestral option can overlap with percussion.
-
-| Source | Keys | Orchestral | Percussion | Guitar or bass |
-|---|---:|---:|---:|---:|
-| Keys | 16 | 4 | 0 | 0 |
-| Orchestral | 6 | 13 | 1 | 0 |
-| Percussion | 0 | 11 | 5 | 4 |
-
-For a performance pilot, we used seconds 10–15 of the first ten [CC0 Open Goldberg Variations recordings by Kimiko Ishizaka](https://commons.wikimedia.org/wiki/Category:The_Open_Goldberg_Variations_by_Kimiko_Ishizaka_(album)) and the first five seconds of ten seeded human LJ Speech controls long enough to match. Wikimedia rate-limited further downloads. Each preset used four rotations. The general classifier stayed correct across all orders. The music preset changed winner on 7/20 clips. One speech excerpt was labelled singing or rap. This sample has a single pianist, a single speech voice and no positive examples of vocals or mixed music. Performance on those tasks is unknown.
 
 ## Checks and limits
 

@@ -56,16 +56,7 @@ earshot evaluate line.wav --mos utmos dns --reference approved.wav --speaker
 
 UTMOS22 estimates naturalness. DNSMOS estimates overall speech quality on overlapping 9.01 s windows, repeating short clips. Both accept 1–30 s of nonsilent speech. Speaker comparison uses cosine similarity of 3D-Speaker embeddings on excerpts up to 60 s. Use similar recording conditions. This signal is unsuitable for identity verification. All three outputs are advisory.
 
-```sh
-python -m pip install -e '.[music]'
-earshot evaluate mix.wav --profile music --reference approved.wav --max-bpm-delta 3
-earshot setup-models yamnet
-earshot evaluate excerpt.wav --instruments
-```
-
-The music profile uses librosa beat tracking and chroma correlation with major and minor key profiles. Short clips, weak beats and modulations can give uncertain keys or half/double tempo. Unknown BPM blocks a requested BPM gate. YAMNet estimates the strongest of four instrument families on up to 60 s. Its scores are uncalibrated. Below 0.1 it returns unclear. It cannot establish that a track contains music. See [measured limits](../validation/README.md).
-
-Auto selection uses the requested options. Without a specialist request, only mix and optional duration run. Use separate speech and music invocations for mixed material. All profiles inspect original mono or stereo 16/24/32-bit integer PCM WAV. Specialists downmix to mono at 16 kHz and accept at most ten minutes per file subject to the shorter limits above. For long recordings use the mix profile, then evaluate individual excerpts.
+Auto selection uses the requested options. Without a specialist request, only mix and optional duration run. All profiles inspect original mono or stereo 16/24/32-bit integer PCM WAV. Specialists downmix to mono at 16 kHz and accept at most ten minutes per file subject to the shorter limits above. For long recordings use the mix profile, then evaluate individual excerpts.
 
 ## Model files
 
@@ -75,6 +66,5 @@ Only setup fetches weights. The ONNX files use SHA-256 verification in `local/mo
 |---|---|
 | [Whisper small](https://huggingface.co/Systran/faster-whisper-small) | MIT |
 | [UTMOS22 ONNX](https://huggingface.co/OpenVoiceOS-Model-Exports/utmos-onnx) | MIT |
-| [YAMNet ONNX](https://huggingface.co/zeropointnine/yamnet-onnx) | Apache 2.0 |
 | [DNSMOS](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS) | Microsoft's [CC BY 4.0 repository licence](https://github.com/microsoft/DNS-Challenge/blob/master/LICENSE). Confirm model rights separately. |
 | [3D-Speaker](https://github.com/modelscope/3D-Speaker) | Apache 2.0 repository. Confirm terms for the [converted model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). |

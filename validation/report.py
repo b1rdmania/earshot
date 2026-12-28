@@ -22,7 +22,7 @@ summary = dict(
     tests={},
 )
 trials = []
-for name, n in [("speech", 480), ("digits", 60), ("notes", 60), ("pilot", 20)]:
+for name, n in [("speech", 480), ("digits", 60)]:
     rows = load(name)
     assert len(rows) == n
     for record, scores in rows:
@@ -36,14 +36,9 @@ for name, n in [("speech", 480), ("digits", 60), ("notes", 60), ("pilot", 20)]:
                     naturalness=1,
                     intelligibility=1,
                     digits=6,
-                    instruments=6,
-                    music=4,
-                    classify=4,
                 )[suite]
             )
             label = record.get("label")
-            if suite == "classify":
-                label = "speech" if label == "no music" else "music"
             votes = ratings[suite, record["file"]] if name == "speech" else []
             trials.append(
                 dict(
@@ -121,7 +116,7 @@ for name, n in [("speech", 480), ("digits", 60), ("notes", 60), ("pilot", 20)]:
                 },
             )
 summary["model_evaluations"] = sum(t["orders"] for t in trials)
-assert summary["model_evaluations"] == 1840
+assert summary["model_evaluations"] == 1320
 (out / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False))
 with (out / "scores.csv").open("w", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=trials[0])

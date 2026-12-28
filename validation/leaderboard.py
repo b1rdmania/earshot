@@ -9,7 +9,7 @@ import numpy as np
 
 root = Path("local/validation03/report")
 board = {}
-for name in ("utmos", "dns", "whisper", "speaker", "yamnet"):
+for name in ("utmos", "dns", "whisper", "speaker"):
     data = json.loads((root / f"{name}.json").read_text())
     if name in ("utmos", "dns"):
         pairs = json.loads((root / f"{name}-pairs.json").read_text())

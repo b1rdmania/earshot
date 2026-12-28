@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from earshot.specialists import audio, embed, instrument, mos, words
+from earshot.specialists import audio, embed, mos, words
 
 base = Path("local/validation03")
 root = Path("local/models")
@@ -64,15 +64,6 @@ elif name == "speaker":
         same=len(same),
         different=len(other),
         auc=float(((same[:, None] > other) + 0.5 * (same[:, None] == other)).mean()),
-    )
-elif name == "yamnet":
-    labels = [
-        (r["label"], instrument(root, y)["family"]) for r, y in clips("instruments")
-    ]
-    result = dict(
-        correct=sum(a == b for a, b in labels),
-        answered=sum(b != "unclear" for a, b in labels),
-        total=len(labels),
     )
 elif name == "whisper":
     from earshot.agent import align

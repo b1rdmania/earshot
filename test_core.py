@@ -108,7 +108,7 @@ class Tests(unittest.TestCase):
         self.assertIn("'=test&", (self.folder / "summary.csv").read_text())
 
     def test_single_order_is_untested(self):
-        r = earshot.listen(self.clip, suite="music", order="fixed", backend=fake)
+        r = earshot.listen(self.clip, suite="activity", order="fixed", backend=fake)
         self.assertIsNone(r.stable)
         self.assertIsNone(r.swing)
 

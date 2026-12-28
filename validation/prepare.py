@@ -21,7 +21,6 @@ rows = []
 for dataset in sys.argv[1:]:
     task, count = {
         "speech": ("naturalness", 480),
-        "notes": ("instruments", 60),
         "digits": ("digits", 60),
     }[dataset]
     items = json.loads((base / (dataset + ".json")).read_text())

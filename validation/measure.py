@@ -117,10 +117,7 @@ def discrete(name):
     for suite in rows[0][1]:
         results = []
         for r, s in rows:
-            if suite == "classify":
-                label = "speech" if r["label"] == "no music" else "music"
-            else:
-                label = r["label"]
+            label = r["label"]
             j = s[suite]
             results.append(
                 (label, j["pick"], j["stable"], j["probabilities"][label], r["source"])
@@ -143,10 +140,9 @@ def discrete(name):
                 "picks",
                 dict(collections.Counter(x[1] for x in group)),
             )
-        if name != "pilot":
-            for source in sorted(set(x[4] for x in results)):
-                group = [x for x in results if x[4] == source]
-                print(source, sum(x[0] == x[1] for x in group), len(group))
+        for source in sorted(set(x[4] for x in results)):
+            group = [x for x in results if x[4] == source]
+            print(source, sum(x[0] == x[1] for x in group), len(group))
 
 
 if __name__ == "__main__":

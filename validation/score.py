@@ -13,6 +13,8 @@ from earshot.native import reference
 root = Path("local/validation03")
 reference(engine())
 for name in sys.argv[1:]:
+    if name not in ("speech", "digits"):
+        raise ValueError(name)
     rows = json.loads((root / (name + ".json")).read_text())
     out = root / (name + ".jsonl")
     done = (
@@ -42,7 +44,7 @@ for name in sys.argv[1:]:
                         ],
                     ),
                 }
-            elif name == "digits":
+            else:
                 from earshot.bench import QUESTION
 
                 jobs = {
@@ -52,10 +54,6 @@ for name in sys.argv[1:]:
                         choices=row["pair"] + ["unclear"],
                     )
                 }
-            elif name == "notes":
-                jobs = {"instruments": dict(suite="instruments")}
-            else:
-                jobs = {s: dict(suite=s) for s in row["suites"]}
             result = {k: asdict(listen(path, **opts)) for k, opts in jobs.items()}
             f.write(json.dumps(dict(key=key, scores=result)) + "\n")
             if i % 10 == 0:

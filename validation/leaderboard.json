@@ -40,12 +40,5 @@
     "auc": 0.8419407407407408,
     "seconds": 2.06,
     "peak_mib": 169
-  },
-  "yamnet": {
-    "correct": 28,
-    "answered": 30,
-    "total": 60,
-    "seconds": 3.96,
-    "peak_mib": 176
   }
 }

@@ -1,6 +1,6 @@
 # Earshot field guide
 
-[Quickstart](../README.md) · [Bench](#bench) · [Music](#music) · [Blind tests](#make-a-blind-test)
+[Quickstart](../README.md) · [Bench](#bench) · [Signal checks](#signal-checks) · [Blind tests](#make-a-blind-test)
 
 ## Install
 
@@ -45,7 +45,7 @@ import earshot
 result = earshot.listen(
     "recording.wav",
     question="What is most prominent in audio_0?",
-    choices=["speech", "music", "traffic", "silence"],
+    choices=["speech", "traffic", "silence"],
 )
 print(result.probabilities, result.stable)
 print(earshot.inspect_audio("recording.wav"))
@@ -55,8 +55,6 @@ Use mono PCM16 WAVs at 16 kHz for the CLI and API. Each clip must have 201 to 96
 
 | Suite | Method |
 |---|---|
-| music | Instrumental, singing or rap, no music, or unclear |
-| instruments | Exploratory instrument families on known music |
 | signal | Direct measurements, no model |
 | classify, events, activity | Choice among sound categories, events or speech presence |
 | defects | Experimental choice of audible defect or none |
@@ -77,9 +75,9 @@ Choice tasks use all permutations for two or three labels and cyclic rotations f
 
 For a different backend, pass a callable as `backend=` to `listen`. It receives the clip path plus keyword arguments `question`, `candidate_labels`, `reference_path` and `ordinal`. Return one dictionary per label with keys `label` and `score`. Scores must be nonnegative and sum to one. See [the test backend](../test_core.py).
 
-## Music
+## Signal checks
 
-Use `earshot mix master.wav` on a full-length mono or stereo integer PCM WAV (16, 24 or 32 bits, up to 384 kHz). This command uses the source sample rate and channels. It reads five seconds at a time and includes the final partial window. Change the interval with `--seconds` (0.1 to 60). Each JSON window includes start and end times in seconds, peak and RMS in dBFS, and flags.
+Use `earshot mix voice.wav` on a full-length mono or stereo integer PCM WAV (16, 24 or 32 bits, up to 384 kHz). This command uses the source sample rate and channels. It reads five seconds at a time and includes the final partial window. Change the interval with `--seconds` (0.1 to 60). Each JSON window includes start and end times in seconds, peak and RMS in dBFS, and flags.
 
 | Flag | Definition |
 |---|---|
@@ -88,15 +86,13 @@ Use `earshot mix master.wav` on a full-length mono or stereo integer PCM WAV (16
 | `mono_null` | The stereo signal has energy, but averaging the two channels gives exact silence |
 | `mono_loss` | Averaging the channels loses more than `--max-mono-loss` dB (default 12), relative to their mean power |
 
-Mono loss is undefined for single-channel audio, silence or a complete null. Those values appear as JSON null. The measurements are sample-based. They do not estimate LUFS or true peak. A long window can mask brief problems. Select flags explicitly with `--fail-on` to make them block a build. Some tracks contain intentional silence or extreme stereo effects.
+Mono loss is undefined for single-channel audio, silence or a complete null. Those values appear as JSON null. The measurements are sample-based. They do not estimate LUFS or true peak. A long window can mask brief problems. Select flags explicitly with `--fail-on` to make them block a build. Allow for intentional pauses in narration.
 
 For model judgements, use a separate mono copy. Studio accepts short clips. For longer files, run this pipeline on your own local recordings.
 
 ```sh
-ffmpeg -v error -i track.wav -ar 16000 -ac 1 -f s16le - | earshot stream --suite music --seconds 10
+ffmpeg -v error -i voice.wav -ar 16000 -ac 1 -f s16le - | earshot stream --suite activity --seconds 10
 ```
-
-The music prompt describes vocal presence. Use `--suite instruments` only on known musical excerpts. It asks about the most prominent family and cannot separate sources. In a negative control the model labelled ocean waves as guitar or bass, even with a no-music option. The winning answer changed across rotations. Neither preset has been validated on a representative music corpus. Keep these labels advisory.
 
 ## Bench
 

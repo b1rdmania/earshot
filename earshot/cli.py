@@ -48,9 +48,7 @@ def parser():
         command.add_argument("--models", type=Path, default=Path("local/models"))
     e.add_argument("path", type=Path)
     e.add_argument("--json", action="store_true", help="JSON is the default")
-    e.add_argument(
-        "--profile", choices=["auto", "mix", "music", "speech"], default="auto"
-    )
+    e.add_argument("--profile", choices=["auto", "mix", "speech"], default="auto")
     e.add_argument("--reference", type=Path)
     script = e.add_mutually_exclusive_group()
     script.add_argument("--transcript")
@@ -60,7 +58,6 @@ def parser():
     e.add_argument("--language", default="en")
     e.add_argument("--mos", choices=["utmos", "dns"], nargs="+", default=[])
     e.add_argument("--speaker", action="store_true")
-    e.add_argument("--instruments", action="store_true")
     e.add_argument("--max-wer", type=float)
     e.add_argument(
         "--max-missing-words", type=int, help="Maximum consecutive script words omitted"
@@ -72,7 +69,6 @@ def parser():
         help="Require every occurrence of this script phrase (repeatable)",
     )
     e.add_argument("--max-duration-delta", type=float, metavar="SECONDS")
-    e.add_argument("--max-bpm-delta", type=float)
     m = cmds.add_parser(
         "mix", help="Inspect original PCM channels and mono compatibility"
     )

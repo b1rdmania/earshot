@@ -20,10 +20,6 @@ MODELS = {
         "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
         "f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498",
     ),
-    "yamnet": (
-        "https://huggingface.co/zeropointnine/yamnet-onnx/resolve/ac2ca3bd45d12ec1f19f1144205ea529b4e9dedf/yamnet.onnx",
-        "1510041dce24a2e9e84ec546807ac408ae496da6d1ed41bc3ccba649623f8e19",
-    ),
 }
 WHISPER_REV = "536b0662742c02347bc0e980a01041f333bce120"
 
@@ -132,26 +128,6 @@ def embed(root, y):
         raise ValueError("Need nonsilent speech for speaker comparison")
     v = np.asarray(model.compute(stream))
     return v / np.linalg.norm(v)
-
-
-def instrument(root, y):
-    import numpy as np
-
-    # Max pooled class within each family, averaged over time first.
-    scores = (
-        engine(root, "yamnet")
-        .run(["output_0"], {"waveform": np.pad(y, (0, max(0, 15600 - len(y))))})[0]
-        .mean(axis=0)
-    )
-    groups = {
-        "guitar or bass": (135, 142),
-        "keys or synth": (147, 156),
-        "drums or percussion": (156, 179),
-        "orchestral instruments": (179, 195),
-    }
-    values = {k: float(scores[i:j].max()) for k, (i, j) in groups.items()}
-    best = max(values, key=values.get)
-    return dict(family=best if values[best] >= 0.1 else "unclear", scores=values)
 
 
 def words(root, y, language):

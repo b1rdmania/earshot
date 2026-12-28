@@ -2,7 +2,7 @@
 
 [Full Jev study](jev.md) · [Evaluator setup and terms](../docs/evaluate.md)
 
-Each task has its own metric. A script mismatch, a low naturalness score and an uncertain instrument label call for different actions. Earshot lets agents apply explicit gates while keeping speaker, instrument and quality estimates advisory.
+Each task has its own metric. Agents can enforce script checks while treating speaker similarity and quality estimates as advisory.
 
 ## Can an agent catch a dropped ending?
 
@@ -43,9 +43,6 @@ DNSMOS estimates overall speech quality. This test measures how far that transfe
 |---|---|---|
 | Whisper small vs supplied scripts on 120 original LJS recordings | 37 edits in 1,817 words (2.04% WER), 99 exact sentences | A zero-error rule flags 21 originals. This does not estimate recall for real omissions. |
 | 3D-Speaker ERes2Net on [spoken digits](https://github.com/Jakobovski/free-spoken-digit-dataset) | ROC AUC 0.842 across 270 same and 1,500 different speaker pairs | All pairs reuse the same 60 recordings from six speakers. AUC measures ranking, not identity accuracy. |
-| YAMNet on [VSCO samples](https://github.com/sgossner/VSCO-2-CE) | 28 correct out of 30 answered, 30 abstentions on 60 clips | Coverage is 50%. Jev answered 34/60 correctly. The two models use different label sets. |
-
-Instrument labels come from the sample library. We averaged YAMNet class scores over frames and used the strongest class in each family. The 0.1 cutoff is exploratory. No test here measures musical taste or the accuracy of key detection. The tempo unit test uses synthetic clicks.
 
 ## Local resource use
 
@@ -55,7 +52,6 @@ Instrument labels come from the sample library. We averaged YAMNet class scores 
 | UTMOS22 | 480 | 590 s | 727 MiB |
 | DNSMOS | 480 | 518 s | 2,121 MiB |
 | 3D-Speaker | 60 | 2.1 s | 169 MiB |
-| YAMNet | 60 | 4.0 s | 176 MiB |
 
 Apple M3, Python 3.13.17. One process per backend including initial model load and WAV checks. Whisper and UTMOS ran concurrently with other workloads, so these are observed run costs, not controlled speed comparisons. [Aggregate JSON](leaderboard.json) · [Model terms](../docs/evaluate.md#model-files)
 
@@ -68,19 +64,18 @@ On the synthetic versions alone, we tested abstaining unless the UTMOS gap excee
 Use Python 3.11+ on macOS or Linux with curl and FFmpeg. These CPU checks run independently of Jev. From the checkout in an activated virtual environment, run the following commands. The dataset files and local predictions stay in `local/validation03`. The speech metadata includes participant information. Keep the raw files private.
 
 ```sh
-python -m pip install -e '.[speech,music]'
-earshot setup-models whisper utmos dns speaker yamnet
+python -m pip install -e '.[speech]'
+earshot setup-models whisper utmos dns speaker
 python validation/fetch.py speech
 python validation/fetch.py digits
-python validation/fetch.py notes
-python validation/prepare.py speech digits notes
-for backend in whisper utmos dns speaker yamnet; do
+python validation/prepare.py speech digits
+for backend in whisper utmos dns speaker; do
   python validation/specialists.py "$backend"
 done
 python validation/leaderboard.py
 ```
 
-Run individual backends with just the corresponding datasets. Whisper, UTMOS and DNSMOS need speech, 3D-Speaker needs digits and YAMNet needs notes. Only run the aggregate script after all five finish. WAV hashes are checked against the manifest created by prepare. Use a fresh output directory when you change source data.
+Run individual backends with just the corresponding datasets. Whisper, UTMOS and DNSMOS need speech. 3D-Speaker needs digits. Only run the aggregate script after all four finish. WAV hashes are checked against the manifest created by prepare. Use a fresh output directory when you change source data.
 
 ## Reproduce the Jev baseline
 
@@ -90,12 +85,10 @@ The commands below fetch only the public datasets described in the report. Run t
 
 ```sh
 python validation/fetch.py speech
-python validation/fetch.py notes
 python validation/fetch.py digits
-python validation/pilot.py
 python validation/check_score.py
-python validation/score.py speech notes digits pilot
-python validation/measure.py speech notes digits pilot
+python validation/score.py speech digits
+python validation/measure.py speech digits
 python validation/listeners.py
 python validation/report.py
 ```

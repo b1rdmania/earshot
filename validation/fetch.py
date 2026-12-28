@@ -3,16 +3,13 @@
 import concurrent.futures
 import hashlib
 import json
-import random
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path("local/validation03")
 ROOT.mkdir(parents=True, exist_ok=True)
 LJS = "cfe4515a877847a6814d75675f460676d7b9a906"
-VSCO = "52ceb8232052f43e60090dbdccc6eff7d0252ac2"
 BASE = (
     "https://huggingface.co/datasets/stefantaubert/ljs-mos-120/resolve/"
     + LJS
@@ -116,66 +113,6 @@ def download(name, rows):
 if __name__ == "__main__" and sys.argv[1] == "speech":
     download("speech", speech())
 
-
-def notes():
-    meta = json.loads(
-        get(
-            "https://api.github.com/repos/sgossner/VSCO-2-CE/git/trees/"
-            + VSCO
-            + "?recursive=1",
-            ROOT / "vsco",
-        ).read_text()
-    )
-    assert meta["sha"] == VSCO
-    paths = sorted(
-        (x["path"], x["sha"]) for x in meta["tree"] if x["path"].endswith(".wav")
-    )
-    groups = {
-        "keys or synth": [
-            "Keys/Upright Nr1/",
-            "Keys/Upright Piano/",
-            "Keys/Organ/Quiet/",
-            "Keys/Organ/Loud/",
-        ],
-        "drums or percussion": [
-            "Percussion/BDrumNewhit",
-            "Percussion/Snare2-HitNS",
-            "Percussion/Claves1_Hit",
-            "Percussion/Conga-HitN",
-            "Percussion/Cowbell1_Hit",
-        ],
-        "orchestral instruments": [
-            "Strings/Solo Violin/Arco Vib/",
-            "Strings/Cello Section/susvib/",
-            "Brass/Trumpet/sus/",
-            "Woodwinds/Flute/susNV/",
-            "Woodwinds/Bassoon/sus/",
-        ],
-    }
-    rng = random.Random(2026)
-    rows = []
-    for label, prefixes in groups.items():
-        for pre in prefixes:
-            for path, sha in rng.sample(
-                [x for x in paths if x[0].startswith(pre)], 20 // len(prefixes)
-            ):
-                rows.append(
-                    dict(
-                        key=f"note-{len(rows):03}",
-                        label=label,
-                        source=pre,
-                        hash=sha,
-                        url="https://raw.githubusercontent.com/sgossner/VSCO-2-CE/"
-                        + VSCO
-                        + "/"
-                        + quote(path),
-                    )
-                )
-    return rows
-
-
-if __name__ == "__main__" and sys.argv[1] == "notes":
-    download("notes", notes())
 
 FSDD = "26eb9aaf76e81b692f806f9140c2d2777410d7a1"
 
