@@ -100,6 +100,8 @@ def assess(a):
     transcript = a.script.read_text(encoding="utf-8") if a.script else a.transcript
     if transcript is not None and not tokens(transcript):
         raise ValueError("Provide a transcript with words")
+    if a.dcn and transcript is None:
+        raise ValueError("--dcn requires --script or --transcript")
     speech = transcript is not None or a.mos or a.speaker
     profile = ("speech" if speech else "mix") if a.profile == "auto" else a.profile
     if speech and profile != "speech":
@@ -162,6 +164,10 @@ def assess(a):
         y = models.audio(a.path)
         root = a.models.resolve()
         if transcript is not None:
+            if a.dcn:
+                from .dcn import review
+
+                checks["dcn"] = review(a.dcn, y, transcript, a.require_phrase)
             match = align(
                 transcript, models.words(root, y, a.language), a.require_phrase
             )

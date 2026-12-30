@@ -55,6 +55,12 @@ def parser():
     script.add_argument(
         "--script", type=Path, help="Read expected words from a UTF-8 file"
     )
+    e.add_argument(
+        "--dcn",
+        type=Path,
+        metavar="DIR",
+        help="Add an offline DCN second opinion from a trusted local bundle",
+    )
     e.add_argument("--language", default="en")
     e.add_argument("--mos", choices=["utmos", "dns"], nargs="+", default=[])
     e.add_argument(

@@ -64,6 +64,7 @@ class AgentTests(unittest.TestCase):
     def test_invalid(self):
         for args in [
             ("--max-wer", 0),
+            ("--dcn", self.root),
             ("--speaker",),
             ("--profile", "speech"),
             ("--profile", "mix", "--transcript", "hello"),
@@ -142,3 +143,28 @@ class AgentTests(unittest.TestCase):
         self.check_run(2, "error", *script, "--require-phrase", "absent")
         self.check_run(2, "error", "--require-phrase", "go")
         self.check_run(2, "error", *script, "--max-missing-words", -1)
+
+    @unittest.skipUnless(find_spec("rapidfuzz"), "speech extra")
+    @patch("earshot.agent.models.audio", return_value=[])
+    @patch("earshot.agent.models.words", return_value=[("hello", 0, 0.2)])
+    @patch("earshot.dcn.review")
+    def test_advisory_dcn(self, review, *_):
+        self.check_run(0, "pass", "--transcript", "hello", "--max-wer", 0)
+        review.assert_not_called()
+        for answer, script, code, verdict in [
+            ("no", "hello", 0, "pass"),
+            ("yes", "bye", 1, "retry"),
+        ]:
+            review.return_value = {"script": {"answer": answer}}
+            result = self.check_run(
+                code,
+                verdict,
+                "--transcript",
+                script,
+                "--require-phrase",
+                script,
+                "--dcn",
+                self.root,
+            )
+            review.assert_called_with(self.root, [], script, [script])
+            self.assertEqual(result["checks"]["dcn"], review.return_value)

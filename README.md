@@ -63,6 +63,8 @@ earshot evaluate voice.wav --script approved.txt --max-wer 0.10 \
   --max-missing-words 2 --require-phrase "terms apply"
 ```
 
+On Apple silicon, [add an offline DCN second opinion](docs/dcn.md) for script matches and phrase presence. Its answers are advisory.
+
 [Read the script policy](docs/evaluate.md#catch-a-dropped-line) before enabling automatic retries.
 
 ## Check speech with Jev

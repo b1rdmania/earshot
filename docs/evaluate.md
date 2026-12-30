@@ -9,6 +9,8 @@ python3 -m earshot evaluate export.wav --reference approved.wav \
 
 This policy rejects a duration change over 250 ms in either direction, a stereo window that cancels completely in mono, or mono loss over 12 dB. Choose thresholds for your material. Use `--max-mono-loss` to change the loss threshold. Other flags include `silence` (a wholly silent window) and `full_scale` (a sample at either integer rail, which alone cannot prove clipping).
 
+On Apple silicon, [add an offline DCN second opinion](dcn.md) for script matches and phrase presence. Its answers are advisory.
+
 ## Agent contract
 
 | JSON verdict | Exit | Next action |
