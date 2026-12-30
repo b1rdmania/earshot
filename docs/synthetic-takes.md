@@ -8,6 +8,8 @@ python -m earshot.earshot2 --weights local/v2/tts/earshot2.npz take1.wav take2.w
 
 The command returns a relative ranking. It leaves `preference` null when the top two scores are less than 0.25 apart. A non-null result is a suggestion. Verify the script and listen for pronunciation errors independently. The input voice, text and settings are not checked by this model.
 
+See the [Earshot-3 seed experiment](earshot3.md) for controlled retries.
+
 ## What we held out
 
 [SOMOS](https://doi.org/10.5281/zenodo.7378801) contains ten synthetic readings per English sentence in a single voice. Each system ID describes a synthesis variant. Each model ID identifies one of five base models. There are pairs from the same base model with different settings, but no pair with the same sentence and identical system ID.

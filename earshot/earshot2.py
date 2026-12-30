@@ -80,7 +80,7 @@ def predict(weights, x):
     return (h @ weights["c"]).squeeze(-1)
 
 
-def load_weights(path):
+def load_weights(path, *, tasks=("urgent", "somos")):
     import numpy as np
 
     shapes = {
@@ -95,7 +95,7 @@ def load_weights(path):
     with np.load(path, allow_pickle=False) as blob:
         weights = {key: blob[key] for key in shapes}
         task = blob["task"].item()
-        if task not in ("urgent", "somos"):
+        if task not in tasks:
             raise ValueError("Unknown scoring model")
     for key, value in weights.items():
         if (

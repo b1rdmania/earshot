@@ -6,10 +6,23 @@ from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
-from data import check_split, training_groups
+
+from tools.v2.data import check_split, training_groups
 
 
 def train(root, task="urgent"):
+    if task == "somos":
+        source = json.loads((root / "train.json").read_text())
+        test = json.loads((root / "test.json").read_text())
+        check_split(source, test)
+    elif task == "urgent":
+        source = training_groups(root)
+    else:
+        raise ValueError(task)
+    fit(root, source, task, root / "earshot2.npz")
+
+
+def fit(root, source, task, output):
     from earshot.dcn import require_offline
 
     require_offline()
@@ -19,14 +32,6 @@ def train(root, task="urgent"):
     torch.manual_seed(211)
     torch.set_num_threads(3)
     groups = defaultdict(list)
-    if task == "somos":
-        source = json.loads((root / "train.json").read_text())
-        test = json.loads((root / "test.json").read_text())
-        check_split(source, test)
-    elif task == "urgent":
-        source = training_groups(root)
-    else:
-        raise ValueError(task)
     for group in source:
         groups[len(group)].append(group)
     arrays = []
@@ -93,7 +98,7 @@ def train(root, task="urgent"):
     with torch.no_grad():
         ref = model(batches[0][0][0]).flatten().numpy()
     np.testing.assert_allclose(ref, predict(weights, arrays[0][0][0]), atol=2e-5)
-    np.savez(root / "earshot2.npz", task=task, **weights)
+    np.savez(output, task=task, **weights)
 
 
 if __name__ == "__main__":
