@@ -1,9 +1,9 @@
 # Earshot-2 · synthetic takes
 
-For **non-commercial research**, compare two or more synthetic readings of one line in the same voice. Supply the SOMOS weights for this task. [The multilingual weights](earshot2.md) judge processing of a single recorded performance.
+For **non-commercial research**, compare two or more synthetic readings of one line in the same voice. Both SOMOS scorers ship with Earshot. The rank command uses the better-performing naturalness scorer. [The multilingual weights](earshot2.md) judge processing of a single recorded performance.
 
 ```sh
-python -m earshot.earshot2 --weights local/v2/tts/earshot2.npz take1.wav take2.wav take3.wav
+earshot rank take1.wav take2.wav take3.wav
 ```
 
 The command returns a relative ranking. It leaves `preference` null when the top two scores are less than 0.25 apart. A non-null result is a suggestion. Verify the script and listen for pronunciation errors independently. The input voice, text and settings are not checked by this model.
@@ -59,4 +59,24 @@ For transfer checks on the [independent Spanish and Mandarin panels](transfer.md
 
 ## Credit and use
 
-Georgia Maniati et al., [SOMOS: The Samsung Open MOS Dataset for the Evaluation of Neural Text-to-Speech Synthesis](https://doi.org/10.21437/Interspeech.2022-10922), Interspeech 2022, pp. 2388–2392. Respect the archive's non-commercial research terms and CC BY-NC-SA 4.0 attribution and sharing conditions. The head is for non-commercial research under those terms. Source code remains MIT. No archive contents or checkpoints are committed.
+Georgia Maniati et al., [SOMOS: The Samsung Open MOS Dataset for the Evaluation of Neural Text-to-Speech Synthesis](https://doi.org/10.21437/Interspeech.2022-10922), Interspeech 2022, pp. 2388–2392. Respect the archive's non-commercial research terms and CC BY-NC-SA 4.0 attribution and sharing conditions. The head is for non-commercial research under those terms. Source code remains MIT. See the [weight licences and checksums](../earshot/weights/README.md).
+
+## Train a replacement without SOMOS
+
+Use recordings and ratings cleared for your use. Give each group a unique ID for one script, voice, model and set of settings. Vary only the seed. Reserve separate scripts and voices for evaluation before building the training CSV. Record the mean listener score from 1 to 5 for each 16 kHz mono take. Paths are relative to the CSV.
+
+```csv
+group,path,rating
+line-1,a.wav,3.5
+line-1,b.wav,4.1
+```
+
+This example illustrates the format. Two clips cannot establish reliable rankings. The trainer starts with random weights and never reads either bundled model. Use a separate training environment with NumPy, SoundFile and CPU PyTorch. On macOS run from the checkout with network access blocked.
+
+```sh
+export PYTHONPATH="$PWD"
+/usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' python tools/train_listener.py local/ratings.csv local/custom.npz
+earshot rank --weights local/custom.npz take1.wav take2.wav
+```
+
+The same 0.25 gap rule applies. Check it on held-out listener ratings before relying on it. Replacing the scorer does not remove bundled files or change their terms.

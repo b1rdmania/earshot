@@ -242,7 +242,9 @@ def main():
             result = prepare(args.root, packs)
         else:
             if not args.weights:
-                parser.error("Supply --weights")
+                from .rank import bundled
+
+                args.weights = [bundled("seed-study"), bundled("naturalness")]
             if args.inbox:
                 if not args.inbox.is_dir():
                     parser.error("Missing inbox")

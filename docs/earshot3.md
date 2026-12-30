@@ -42,11 +42,10 @@ export PYTHONPATH="$PWD" HF_HUB_OFFLINE=1
 P=local/v3/pilot
 .venv/bin/python -m earshot.earshot3 prepare "$P"
 .venv/bin/python -m earshot.earshot3 score "$P" \
-  --weights local/v3/earshot3.npz local/v2/tts/earshot2.npz \
   --inbox "$HOME/Downloads" > local/v3/report.json
 ```
 
-Scoring can run before votes arrive. Save the prediction report before collecting answers. Re-run with unchanged checkpoints after downloads. Each report is rebuilt from the provided ballot files. The reader filters matching filenames, verifies pair membership and rejects repeated session IDs or incomplete ballots. It cannot establish listener identity, so use trusted responses. Ties are counted separately and agreement stays null without decisive votes. The queue prioritizes least-rated packs, then model disagreements. An early subset is deliberately biased. Finish a balanced panel before making performance claims. Reserve fresh scripts and voices for testing any subsequent training.
+Scoring uses both bundled checkpoints by default. Use `--weights` to override them. Scoring can run before votes arrive. Save the prediction report before collecting answers. Re-run with unchanged checkpoints after downloads. Each report is rebuilt from the provided ballot files. The reader filters matching filenames, verifies pair membership and rejects repeated session IDs or incomplete ballots. It cannot establish listener identity, so use trusted responses. Ties are counted separately and agreement stays null without decisive votes. The queue prioritizes least-rated packs, then model disagreements. An early subset is deliberately biased. Finish a balanced panel before making performance claims. Reserve fresh scripts and voices for testing any subsequent training.
 
 ## Rebuild the candidate and check scripts
 
@@ -61,4 +60,4 @@ mkdir -p local/v3
 /usr/bin/sandbox-exec -p "$policy" .venv/bin/python tools/v3/check_scripts.py local/v3/pilot > local/v3/words.json
 ```
 
-Source remains MIT. The candidate is non-commercial research under the SOMOS terms. Cite Maniati et al., [SOMOS](https://doi.org/10.21437/Interspeech.2022-10922), Interspeech 2022. No weights, pilot recordings, votes or private materials are included in the repository.
+Source remains MIT. The candidate is non-commercial research under the SOMOS terms. Cite Maniati et al., [SOMOS](https://doi.org/10.21437/Interspeech.2022-10922), Interspeech 2022. The [bundled weights](../earshot/weights/README.md) contain no pilot recordings, votes or private materials.

@@ -43,6 +43,16 @@ def parser():
 
     setup = cmds.add_parser("setup-models", help="Fetch selected specialist weights")
     setup.add_argument("names", nargs="+", choices=[*MODELS, "whisper"])
+    ranking = cmds.add_parser(
+        "rank", help="Compare takes of one line (non-commercial research)"
+    )
+    ranking.add_argument("clips", type=Path, nargs="+")
+    ranking.add_argument(
+        "--json",
+        action="store_true",
+        help="Return relative scores and a nullable preference",
+    )
+    ranking.add_argument("--weights", type=Path, help="Use custom take-ranking weights")
     e = cmds.add_parser("evaluate", help="Apply render policy and return JSON")
     for command in (setup, e):
         command.add_argument("--models", type=Path, default=Path("local/models"))
@@ -150,6 +160,12 @@ def parser():
 
 
 def run(a):
+    if a.cmd == "rank":
+        from .rank import rank, summary
+
+        result = rank(a.clips, weights=a.weights)
+        print(json.dumps(result, allow_nan=False) if a.json else summary(result))
+        return 0
     if a.cmd == "setup-models":
         from .specialists import weights
 

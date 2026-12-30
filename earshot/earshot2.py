@@ -125,7 +125,7 @@ def compare(paths, weights):
     gap = float(values[order[0]] - values[order[1]])
     task = weights["task"]
     return {
-        "model": f"earshot2-{task}-v1",
+        "model": "custom-listener" if task == "listener" else f"earshot2-{task}-v1",
         "task": "same_recording_quality"
         if task == "urgent"
         else "same_voice_synthetic_naturalness",

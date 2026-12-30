@@ -8,9 +8,22 @@ One missing word changes the message. Earshot can flag it, show you where to lis
 
 Earshot runs on your machine. Give it a WAV file from any voice generator. You choose what counts as a failure.
 
-## Try it
+## Pick a take
 
-You need Python 3.11 or later. The demo needs no model or API key.
+Install Earshot with Python 3.11 or later. Both ranking models are included for **non-commercial research**. No API key, model download or training required.
+
+```sh
+python -m pip install "earshot-local @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
+earshot rank take1.wav take2.wav take3.wav
+```
+
+Use the same voice and the same line in each file. Each take can be 0.5 to 30 seconds long. Earshot suggests a take or says **too close to call**. Add `--json` for an agent. A null `preference` means there’s no clear pick.
+
+The scorer learned from one English voice. Use it to shortlist takes. [See the listening results](docs/synthetic-takes.md).
+
+## Try the audio checks
+
+You can also run the signal checks from source with Python alone.
 
 ```sh
 git clone https://github.com/b1rdmania/earshot.git
@@ -60,7 +73,7 @@ Run Earshot after each export. Your agent reads the JSON report and decides what
 
 Speech recognition can get words wrong. Limit automatic retries and keep the last good take.
 
-## Which take sounds better?
+## Run a blind test
 
 Earshot v3 lets you compare takes without seeing which is which. Keep the voice, words and settings fixed. Change only the random seed and listen to two takes at a time.
 
@@ -72,4 +85,4 @@ Earshot builds the listening tests and counts the votes. Automatic ranking is ex
 
 Audio stays local during evaluation. Reports can include your script. Blind tests contain copies of your audio.
 
-The [code is MIT licensed](LICENSE). [Optional models](docs/evaluate.md#model-files) have separate terms. The experimental scorer is for non-commercial research. Its trained weights are not included.
+The [code is MIT licensed](LICENSE). [Optional models](docs/evaluate.md#model-files) have separate terms. The [bundled ranking weights](earshot/weights/README.md) were trained on SOMOS audio features and human ratings. They are for non-commercial research under CC BY-NC-SA 4.0.

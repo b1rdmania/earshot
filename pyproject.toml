@@ -4,11 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "earshot-local"
-version = "3.0.0"
+version = "3.1.0"
 description = "Local quality checks and blind listening tests for generated speech"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+dependencies = ["numpy>=1.26", "soundfile>=0.12", "soxr>=0.3"]
+license = "MIT AND CC-BY-NC-SA-4.0"
 license-files = ["LICENSE", "notices/*"]
 
 [project.urls]
@@ -21,7 +22,7 @@ earshot = "earshot.cli:main"
 packages = ["earshot"]
 
 [tool.setuptools.package-data]
-earshot = ["*.html"]
+earshot = ["*.html", "weights/*.npz", "weights/README.md"]
 
 [project.optional-dependencies]
-speech = ["soundfile", "soxr", "numpy", "onnxruntime", "sherpa-onnx", "faster-whisper>=1.1", "rapidfuzz>=3"]
+speech = ["onnxruntime", "sherpa-onnx", "faster-whisper>=1.1", "rapidfuzz>=3"]
