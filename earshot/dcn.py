@@ -112,7 +112,7 @@ def review(root, y, script, phrases):
     }
 
 
-def worker(root):
+def require_offline():
     import errno
     import socket
 
@@ -120,6 +120,10 @@ def worker(root):
         sock.settimeout(0.5)
         if sock.connect_ex(("192.0.2.1", 443)) not in (errno.EACCES, errno.EPERM):
             raise RuntimeError("DCN network denial not confirmed")
+
+
+def worker(root):
+    require_offline()
     import numpy as np
 
     sys.path.insert(0, str(root / "code"))
