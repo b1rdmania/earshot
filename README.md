@@ -2,9 +2,9 @@
 
 **Catch mistakes in AI voiceovers before you publish.**
 
-You made 30 versions of an ad. Did every one say “terms apply”? Did the new read still fit the 15-second slot?
+Earshot checks voice recordings on your computer. Give it a WAV file from any voice generator and it can flag silences and sudden clicks. Add your script and it can also spot words the voice may have skipped or changed.
 
-Earshot checks WAV files from any voice generator on your machine. Your agent can run it after every take and send you just the lines that need a listen.
+That saves you time when you have dozens of takes to review. Earshot tells you what might be wrong and where to listen, so you can skip straight to the spot. Your AI agent can also check each take automatically and ask the voice generator to try again.
 
 ## What can I check?
 
