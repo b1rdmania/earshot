@@ -1,0 +1,42 @@
+"""Run the frozen head or UTMOS on identical in-range clips, separately."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import soundfile as sf
+
+from earshot import specialists
+from earshot.dcn import require_offline
+
+
+def run(folder, engine, root):
+    require_offline()
+    paths = []
+    for path in sorted((folder / "clips").glob("*.wav")):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != path.stem:
+            raise ValueError("Clip changed")
+        if 1 <= sf.info(path).duration <= 30:
+            paths.append(path)
+    if engine == "utmos":
+        rows = [
+            {
+                "path": str(p),
+                "naturalness": specialists.mos(root, "utmos", specialists.audio(p)),
+            }
+            for p in paths
+        ]
+        print(json.dumps({"takes": rows}, allow_nan=False))
+    elif engine == "earshot1":
+        from earshot.dcn import verify
+        from earshot.earshot1 import run as predict
+
+        verify(root)
+        predict(root, folder.parent / "earshot1/earshot1.npz", paths)
+    else:
+        raise ValueError(engine)
+
+
+if __name__ == "__main__":
+    run(Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3]).resolve())

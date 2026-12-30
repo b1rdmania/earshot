@@ -2,6 +2,8 @@
 
 Earshot-1 ranks short takes of the same sentence. It runs the frozen [Dialog-DCN-1 1.7B](dcn.md) audio encoder and learns 2,049 parameters from human ratings. The encoder produces a sequence of 1,024 values per frame. A linear layer reads the mean and standard deviation of each value over time. The language model is loaded by the DCN runtime but never queried. No Jev weights, private recordings or private answers enter training.
 
+[Independent Spanish and Taiwan Mandarin tests](transfer.md) found little evidence for reliable selection within a voice or for a preference advantage in Mandarin. Treat the English results below as specific to this dataset.
+
 ## Does it help?
 
 On [LJS-MOS-120](https://huggingface.co/datasets/stefantaubert/ljs-mos-120), correctness means the higher predicted score went to the take with the higher mean human naturalness rating. Human ties are excluded. The generator baseline always prefers the system with the higher average rating on training sentences, without hearing either clip.
