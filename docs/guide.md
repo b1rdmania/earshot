@@ -188,3 +188,13 @@ Run `python3 -m unittest -v` without any model. Use `python3 check_kernel.py` in
 Earshot is an independent implementation informed by [Qwen-Audio-Jev](https://github.com/QwenAudio/Qwen-Audio-Jev) and its published model interface. The [MLX port by vanch007](https://github.com/vanch007/mlx-qwen-audio-jev) inspired this project. Earshot has no runtime dependency on that port.
 
 See the [upstream notices](../notices/THIRD_PARTY_NOTICES.md) and [reference audio credits](../notices/AUDIO_CREDITS.md). The setup command resamples the sea-wave recording by ikbenraar to mono 16 kHz for local testing.
+
+## Ask several questions about one clip
+
+```sh
+earshot listen line.wav --suite activity --also prosody defects
+```
+
+With `--also`, JSON results are keyed by suite. Without it the existing single-result format is unchanged. Custom wording, choices and reference audio apply to the primary suite only. Additional suites must have their own default labels and need no reference. The order setting applies to all choice prompts.
+
+Native Jev keeps two audio encodings in memory, keyed by file contents. The command reuses that cache within one process. Each question still has its own prompt, answer scores and order checks. No server or persistent cache is required.

@@ -68,3 +68,17 @@ Only setup fetches weights. The ONNX files use SHA-256 verification in `local/mo
 | [UTMOS22 ONNX](https://huggingface.co/OpenVoiceOS-Model-Exports/utmos-onnx) | MIT |
 | [DNSMOS](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS) | Microsoft's [CC BY 4.0 repository licence](https://github.com/microsoft/DNS-Challenge/blob/master/LICENSE). Confirm model rights separately. |
 | [3D-Speaker](https://github.com/modelscope/3D-Speaker) | Apache 2.0 repository. Confirm terms for the [converted model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). |
+
+## Locate possible digital glitches
+
+```sh
+earshot evaluate line.wav --glitches
+```
+
+This optional check runs locally with the Python standard library. Use an original mono PCM16 WAV at 8–48 kHz, up to 60 seconds. Each item in `checks.glitches` gives `kind`, `start` and exclusive `end` in seconds. Findings are advisory and never change the exit code.
+
+- `impulse` marks an isolated loud sample with a sharp jump on both sides.
+- `digital_gap` marks an internal run of at least 40 ms of exact zeros with an abrupt edge. Boundary padding is ignored.
+- `exact_repeat` marks the second copy of a bit-identical adjacent block, roughly 80–800 ms long.
+
+A real pause, periodic tone or sharp consonant can trigger these rules. Compression, fades, low-level faults and naturally repeated words may evade them. For clipped endings, check the final phrase or compare duration with an approved reference.

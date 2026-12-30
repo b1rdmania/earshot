@@ -57,6 +57,11 @@ def parser():
     )
     e.add_argument("--language", default="en")
     e.add_argument("--mos", choices=["utmos", "dns"], nargs="+", default=[])
+    e.add_argument(
+        "--glitches",
+        action="store_true",
+        help="Report possible PCM impulses, internal gaps and exact repeats (advisory)",
+    )
     e.add_argument("--speaker", action="store_true")
     e.add_argument("--max-wer", type=float)
     e.add_argument(
@@ -120,6 +125,15 @@ def parser():
             c.add_argument("--tolerance", type=float, default=0)
             c.add_argument("--fail-on-regression", action="store_true")
         c.add_argument("--suite", choices=suites, default=default)
+        if name == "listen":
+            c.add_argument(
+                "--also",
+                nargs="+",
+                choices=[
+                    k for k, (_, labels) in SUITES.items() if labels and k != "speaker"
+                ],
+                help="Ask additional preset questions with the same cached audio",
+            )
         c.add_argument("--question")
         c.add_argument("--choices", nargs="+")
         c.add_argument("--reference", type=Path)
@@ -205,7 +219,18 @@ def run(a):
             print(json.dumps(row), flush=True)
         return
     if a.cmd == "listen":
-        print(json.dumps(evaluate(a.path, a.suite, **opts), indent=2))
+        if a.also:
+            names = [a.suite, *a.also]
+            if len(names) != len(set(names)):
+                raise ValueError("Use each listening suite once")
+            results = {a.suite: evaluate(a.path, a.suite, **opts)}
+            for suite in a.also:
+                results[suite] = evaluate(a.path, suite, order=a.order)
+            if len({item["signal"]["sha256"] for item in results.values()}) != 1:
+                raise ValueError("Input changed between questions")
+            print(json.dumps(results, indent=2))
+        else:
+            print(json.dumps(evaluate(a.path, a.suite, **opts), indent=2))
         return
     if (
         a.cmd == "compare"

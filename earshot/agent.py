@@ -121,6 +121,10 @@ def assess(a):
         raise ValueError("Limits must be finite and nonnegative")
     mix = inspect_mix(a.path, a.seconds, a.max_mono_loss)
     checks = {"mix": mix}
+    if a.glitches:
+        from .glitches import inspect_glitches
+
+        checks["glitches"] = inspect_glitches(a.path)
     issues = []
     hints = {
         "mono_loss": "Check stereo phase",

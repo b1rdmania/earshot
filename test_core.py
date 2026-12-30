@@ -29,6 +29,38 @@ class Tests(unittest.TestCase):
             f.setparams((1, 2, 16000, 0, "NONE", "NONE"))
             f.writeframes(bytes(32000))
 
+    def test_additional_questions(self):
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from earshot.cli import parser, run
+
+        args = parser().parse_args(
+            [
+                "listen",
+                str(self.clip),
+                "--suite",
+                "activity",
+                "--question",
+                "Primary?",
+                "--also",
+                "prosody",
+                "quality",
+                "--order",
+                "fixed",
+            ]
+        )
+        output = io.StringIO()
+        with patch("earshot.core.engine", return_value=fake), redirect_stdout(output):
+            run(args)
+        result = json.loads(output.getvalue())
+        self.assertEqual(list(result), ["activity", "prosody", "quality"])
+        self.assertEqual(result["activity"]["question"], "Primary?")
+        self.assertEqual(result["prosody"]["question"], earshot.SUITES["prosody"][0])
+        self.assertEqual(len(result["prosody"]["runs"]), 1)
+        args.also = ["activity"]
+        with self.assertRaises(ValueError):
+            run(args)
+
     def test_signal(self):
         stats = earshot.inspect_audio(self.clip)
         self.assertTrue(stats["silent"])
