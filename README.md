@@ -6,7 +6,7 @@
 
 **Test voiceovers before your agent ships them.** Check a voiceover against its script, catch stereo that vanishes in mono, or compare a new take with an approved recording. Earshot runs locally and returns timestamped JSON and a build exit code.
 
-[Agent guide](docs/evaluate.md) · [Reliability results](validation/README.md) · [Jev study](validation/jev.md) · [Earshot-1 experiment](docs/earshot1.md) · [Earshot-2 comparisons](docs/earshot2.md)
+[Agent guide](docs/evaluate.md) · [Reliability results](validation/README.md) · [Jev study](validation/jev.md) · [Earshot-1 experiment](docs/earshot1.md) · [Earshot-2 synthetic takes](docs/synthetic-takes.md) · [Multilingual audio quality](docs/earshot2.md)
 
 ```sh
 python3 -m earshot evaluate voice.wav --seconds 1 --fail-on mono_null mono_loss

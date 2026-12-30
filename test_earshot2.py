@@ -9,6 +9,19 @@ from tools.v2 import data
 
 
 class SplitTests(unittest.TestCase):
+    def test_synthetic_split_has_no_shared_lines_or_audio(self):
+        groups = [
+            [{"group": i, "ids": [10 * i + j]} for j in range(10)] for i in range(2000)
+        ]
+        train, test = groups[:1600], groups[1600:]
+        data.check_split(train, test)
+        for change in ({"group": 0}, {"ids": [1]}):
+            with (
+                patch.dict(test[0][0], change),
+                self.assertRaisesRegex(ValueError, "Overlap"),
+            ):
+                data.check_split(train, test)
+
     def test_overlap_drops_entire_utterance(self):
         def row(group, key, text):
             return {"group": group, "ids": [key], "text": text}
@@ -65,12 +78,16 @@ class RankTests(unittest.TestCase):
             patch.object(model, "predict", side_effect=scores),
         ):
             for paths in [["1", "2"], ["2", "1"]]:
-                result = model.compare(paths, None)
+                result = model.compare(paths, {"task": "urgent"})
                 self.assertEqual(result["preference"], "2")
                 self.assertTrue(result["advisory"])
                 self.assertEqual(result["gap"], 1)
-            self.assertIsNone(model.compare(["1", "1.1"], None)["preference"])
-            self.assertIsNone(model.compare(["1", "1"], None)["preference"])
+            self.assertIsNone(
+                model.compare(["1", "1.1"], {"task": "somos"})["preference"]
+            )
+            self.assertIsNone(
+                model.compare(["1", "1"], {"task": "somos"})["preference"]
+            )
             with self.assertRaises(ValueError):
                 model.compare(["1"], None)
 
@@ -81,6 +98,7 @@ class RankTests(unittest.TestCase):
             path = Path(folder) / "invalid.npz"
             np.savez(
                 path,
+                task="urgent",
                 center=np.zeros(624, "f"),
                 scale=np.zeros(624, "f"),
                 a=np.zeros((624, 96), "f"),

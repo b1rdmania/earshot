@@ -22,7 +22,7 @@ def test_rows(root):
 
 
 def balanced(rows):
-    """Six utterances per language by deterministic hash. Exclude clips shorter than 1s for UTMOS."""
+    """Six utterances per language by deterministic hash."""
     groups = defaultdict(set)
     for r in rows:
         groups[r["lang"]].add(r["group"])
@@ -44,6 +44,20 @@ def training_groups(root):
         if any(r["text"] in texts or r["ids"][0] in excluded for r in group):
             continue
         yield group
+
+
+def check_split(source, test):
+    if len(source) != 1600 or len(test) != 400:
+        raise ValueError("Expected 1600 training and 400 test sentences")
+
+    def keys(groups):
+        return {(r["group"], r["ids"][0]) for g in groups for r in g}
+
+    a, b = keys(source), keys(test)
+    if len(a) != 16000 or len(b) != 4000:
+        raise ValueError("Incomplete SOMOS groups")
+    if {g for g, _ in a} & {g for g, _ in b} or {k for _, k in a} & {k for _, k in b}:
+        raise ValueError("Overlap between SOMOS training and test sets")
 
 
 if __name__ == "__main__":

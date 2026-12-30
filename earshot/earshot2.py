@@ -94,6 +94,9 @@ def load_weights(path):
     }
     with np.load(path, allow_pickle=False) as blob:
         weights = {key: blob[key] for key in shapes}
+        task = blob["task"].item()
+        if task not in ("urgent", "somos"):
+            raise ValueError("Unknown scoring model")
     for key, value in weights.items():
         if (
             value.shape != shapes[key]
@@ -103,6 +106,7 @@ def load_weights(path):
             raise ValueError(f"Invalid Earshot-2 weights: {key}")
     if (weights["scale"] <= 0).any():
         raise ValueError("Invalid input scale")
+    weights["task"] = task
     return weights
 
 
@@ -119,9 +123,12 @@ def compare(paths, weights):
         raise ValueError("Invalid prediction")
     order = np.argsort(-values, kind="stable")
     gap = float(values[order[0]] - values[order[1]])
+    task = weights["task"]
     return {
-        "model": "earshot2-urgent-v1",
-        "task": "same_recording_quality",
+        "model": f"earshot2-{task}-v1",
+        "task": "same_recording_quality"
+        if task == "urgent"
+        else "same_voice_synthetic_naturalness",
         "advisory": True,
         "gap": gap,
         "preference": str(paths[order[0]]) if gap >= MIN_GAP else None,
@@ -138,7 +145,7 @@ def main():
     from pathlib import Path
 
     parser = argparse.ArgumentParser(
-        description="Compare audio treatments of the same speech recording. Scores are advisory."
+        description="Compare treatments or synthetic takes of the same line with the corresponding weights. Scores are advisory."
     )
     parser.add_argument("--weights", required=True, type=Path)
     parser.add_argument("clips", nargs="+", type=Path)

@@ -1,5 +1,7 @@
 # Earshot-2 · ranking versions of the same recording
 
+For different synthetic performances of one script, use the [same-voice take comparison](synthetic-takes.md) instead.
+
 Which treatment sounds better when the voice, words and performance stay fixed? This experiment compares enhancements of one recording. It cannot verify pronunciation, decide whether a cloned voice matches its reference, or certify a new performance.
 
 ## Local use

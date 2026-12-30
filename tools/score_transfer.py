@@ -33,10 +33,10 @@ def votes(rows, models):
     return results
 
 
-def taiwan(folder):
+def taiwan(folder, name="earshot1"):
     import numpy as np
 
-    models = [predictions(folder, key) for key in ("earshot1", "utmos")]
+    models = [predictions(folder, key) for key in (name, "utmos")]
     if len(models[0]) != 98 or models[0].keys() != models[1].keys():
         raise ValueError("Expected the same 98 in-range recordings")
     rows = json.loads((folder / "pairs.json").read_text())
@@ -46,8 +46,8 @@ def taiwan(folder):
     idx = np.random.default_rng(30).integers(len(counts), size=(5000, len(counts)))
     rates = totals[idx].sum(1) / counts[idx].sum(1)[:, None]
     print("Decisive votes, sentences", counts.sum(), len(counts))
-    print("Earshot-1, UTMOS, Jev Tiny, Jev full, always B", totals.sum(0))
-    print("Earshot-1 95% interval", np.percentile(rates[:, 0], [2.5, 97.5]))
+    print(f"{name}, UTMOS, Jev Tiny, Jev full, always B", totals.sum(0))
+    print(f"{name} 95% interval", np.percentile(rates[:, 0], [2.5, 97.5]))
     print(
         "Delta vs UTMOS 95% interval",
         np.percentile(rates[:, 0] - rates[:, 1], [2.5, 97.5]),
@@ -90,6 +90,6 @@ def correlations(groups):
 
 if __name__ == "__main__":
     if sys.argv[1] == "tw":
-        taiwan(Path(sys.argv[2]))
+        taiwan(Path(sys.argv[2]), *sys.argv[3:])
     elif sys.argv[1] == "es":
         spanish(Path(sys.argv[2]), sys.argv[3])

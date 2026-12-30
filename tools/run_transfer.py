@@ -30,6 +30,19 @@ def run(folder, engine, root, head=None):
             for p in paths
         ]
         print(json.dumps({"takes": rows}, allow_nan=False))
+    elif engine == "earshot2":
+        import numpy as np
+
+        from earshot.earshot2 import features, load_weights, predict
+
+        weights = load_weights(root)
+        x = np.stack([features(specialists.audio(p)) for p in paths])
+        scores = predict(weights, x)
+        rows = [
+            {"path": str(p), "naturalness": float(score)}
+            for p, score in zip(paths, scores, strict=True)
+        ]
+        print(json.dumps({"takes": rows}, allow_nan=False))
     elif engine == "earshot1":
         from earshot.dcn import verify
         from earshot.earshot1 import run as predict

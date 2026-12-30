@@ -3,7 +3,9 @@
 import json
 import sys
 from collections import defaultdict
+from itertools import combinations
 from pathlib import Path
+from statistics import mean
 
 import numpy as np
 from data import balanced, test_rows
@@ -70,15 +72,82 @@ def evaluate(root):
     report(rows, [scores])
     selected = balanced(rows)
     subset = [r for r in rows if r["group"] in selected]
-    methods = [scores]
+    report(subset, [scores, *baselines(root, subset)])
+
+
+def baselines(root, subset):
     for name in ("earshot1", "utmos"):
         takes = json.loads((root / "baseline" / (name + ".json")).read_text())["takes"]
         baseline = {Path(t["path"]).stem: t["naturalness"] for t in takes}
         if set(baseline) != {h for r in subset for h in r["ids"]}:
             raise ValueError("Incomplete baseline")
-        methods.append(baseline)
-    report(subset, methods)
+        yield baseline
+
+
+def tts(root):
+    train = json.loads((root / "train.json").read_text())
+    test = json.loads((root / "test.json").read_text())
+    prior = defaultdict(list)
+    for g in train:
+        for r in g:
+            prior[r["system"]].append(r["score"])
+    means = {k: mean(v) for k, v in prior.items()}
+    rows = []
+    baseline = {}
+    for g in test:
+        for r in g:
+            baseline[r["ids"][0]] = means[r["system"]]
+        for a, b in combinations(g, 2):
+            rows.append(
+                {
+                    "ids": [a["ids"][0], b["ids"][0]],
+                    "score": a["score"] - b["score"],
+                    "lang": "eng",
+                    "group": a["group"],
+                    "same": a["model"] == b["model"],
+                }
+            )
+    ids = sorted(baseline)
+    x = np.stack([np.load(root / "features" / (i + ".npy")) for i in ids])
+    scores = dict(
+        zip(ids, predict(load_weights(root / "earshot2.npz"), x), strict=True)
+    )
+    report(rows, [scores, baseline])
+    print("Same base model")
+    report([r for r in rows if r["same"]], [scores, baseline])
+    print(
+        "Exploratory: same base model, historical system averages less than 0.1 apart"
+    )
+    close = [
+        r
+        for r in rows
+        if r["same"] and abs(baseline[r["ids"][0]] - baseline[r["ids"][1]]) < 0.1
+    ]
+    report(close, [scores, baseline])
+    print("Top-of-ten human rating: random, model, system mean, oracle")
+    print(
+        np.mean(
+            [
+                [
+                    mean(r["score"] for r in g),
+                    *[
+                        max(g, key=lambda r: m[r["ids"][0]])["score"]
+                        for m in (scores, baseline)
+                    ],
+                    max(r["score"] for r in g),
+                ]
+                for g in test
+            ],
+            axis=0,
+        )
+    )
+    subset = rows[: 20 * 45]
+    print("Matched subset: model, Earshot-1, UTMOS")
+    report(subset, [scores, *baselines(root, subset)])
 
 
 if __name__ == "__main__":
-    evaluate(Path(sys.argv[1]))
+    if len(sys.argv) > 2 and sys.argv[2] == "somos":
+        tts(Path(sys.argv[1]))
+    else:
+        evaluate(Path(sys.argv[1]))
