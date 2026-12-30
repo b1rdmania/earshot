@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "earshot-local"
-version = "0.8.0"
-description = "Local audio evaluation, blind listening tests and regression checks"
+version = "3.0.0"
+description = "Local quality checks and blind listening tests for generated speech"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
