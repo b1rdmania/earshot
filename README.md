@@ -1,64 +1,59 @@
 # Earshot
 
-**Check an AI voiceover before it goes live.**
+**Catch mistakes in AI voiceovers before you publish.**
 
-Your script says “The offer ends **tonight**.” The voice says “The offer ends.”
+You made 30 versions of an ad. Did every one say “terms apply”? Did the new read still fit the 15-second slot?
 
-One missing word changes the message. Earshot can flag it, show you where to listen and tell your agent to try again.
+Earshot checks WAV files from any voice generator on your machine. Your agent can run it after every take and send you just the lines that need a listen.
 
-Earshot runs on your machine. Give it a WAV file from any voice generator. You choose what counts as a failure.
+## What can I check?
 
-## Pick a take
+| You’re making | Ask Earshot to… |
+|---|---|
+| **Ads** | Check each version for the offer, deadline and disclaimer. Compare its length with the approved cut. |
+| **Podcasts** | Flag dead air and sections that vanish in mono. Check the sponsor read for the promo code. |
+| **Audiobooks** | Compare each passage with the manuscript and point you to words the narrator may have skipped. |
+| **Training videos** | Check that a crucial phrase like “do not restart” survived the edit. |
+| **Dubbing and voice clones** | Compare a retake’s timing with the original. Flag possible clicks, gaps and repeated audio in short clips. |
 
-Install Earshot with Python 3.11 or later. Both ranking models are included for **non-commercial research**. No API key, model download or training required.
+## Try it on a podcast
+
+Install with Python 3.11 or newer. Run this on a mono or stereo PCM WAV. No API key or model download needed for these checks.
 
 ```sh
 python -m pip install "earshot-local @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
-earshot rank take1.wav take2.wav take3.wav
+earshot evaluate episode.wav --seconds 1 --fail-on silence mono_null
 ```
 
-Use the same voice and the same line in each file. Each take can be 0.5 to 30 seconds long. Earshot suggests a take or says **too close to call**. Add `--json` for an agent. A null `preference` means there’s no clear pick.
+Earshot checks the whole episode in one-second windows. Here’s what it found in a three-second test clip.
 
-The scorer learned from one English voice. Use it to shortlist takes. [See the listening results](docs/synthetic-takes.md).
+| Time | Finding | What to check |
+|---|---|---|
+| 0:01–0:02 | Audio disappears in mono | Check whether the left and right channels cancel each other out. |
+| 0:02–0:03 | Complete silence | Listen for a missing edit or an intentional pause. |
 
-## Try the audio checks
+The agent gets `retry` and both timestamps in JSON.
 
-You can also run the signal checks from source with Python alone.
-
-```sh
-git clone https://github.com/b1rdmania/earshot.git
-cd earshot
-python3 -m examples.demo
-```
-
-The demo creates two seconds of stereo audio. Both seconds are equally loud. Switch to mono and the second goes silent. Earshot flags the exact second.
-
-To check your own recording for silence or sound that disappears in mono, run this from the same folder.
-
-```sh
-python3 -m earshot evaluate voice.wav --seconds 1 --fail-on silence mono_null
-```
-
-## Catch a missing word
+## Check a 15-second ad
 
 Install the speech tools and download Whisper once.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[speech]'
+python -m pip install "earshot-local[speech] @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
 earshot setup-models whisper
 ```
 
-Now tell Earshot which word matters.
+Put the approved script in `ad.txt`. Use a 15-second recording as your timing reference.
 
 ```sh
-earshot evaluate voice.wav \
-  --transcript "The offer ends tonight." \
-  --require-phrase "tonight"
+earshot evaluate ad.wav --script ad.txt \
+  --require-phrase "ends tonight" --require-phrase "terms apply" \
+  --reference approved.wav --max-duration-delta 0.25
 ```
 
-If Whisper misses “tonight”, Earshot returns `retry`. For a full voiceover, use `--script approved.txt` in place of `--transcript`.
+If Whisper misses either phrase or the new cut is more than a quarter-second longer or shorter, Earshot returns `retry`. Both phrases must appear in the script.
+
+For a podcast sponsor read, use the same check with the promo code written the way it’s spoken. For an audiobook, [check for skipped passages](docs/evaluate.md#catch-a-dropped-line) in sections of up to ten minutes.
 
 ## Put it in your workflow
 
@@ -72,6 +67,16 @@ Run Earshot after each export. Your agent reads the JSON report and decides what
 | `error` | 2 | Check the file and setup. |
 
 Speech recognition can get words wrong. Limit automatic retries and keep the last good take.
+
+## Pick a take
+
+Recorded the same line three times in the same voice? The two bundled ranking models are for **non-commercial research**. The checks above run without them.
+
+```sh
+earshot rank take1.wav take2.wav take3.wav --json
+```
+
+Use clips of 0.5 to 30 seconds. Earshot suggests a take or returns a null `preference` when it’s too close to call. The default model learned from one English voice. Use it to shortlist takes. [See the listening results](docs/synthetic-takes.md).
 
 ## Run a blind test
 
