@@ -2,44 +2,37 @@
 
 **Catch mistakes in AI voiceovers before you publish.**
 
-Earshot checks voice recordings on your computer. Give it a WAV file from any voice generator and it can flag silences and sudden clicks. Add your script and it can also spot words the voice may have skipped or changed.
+Earshot listens to AI voiceovers and helps you decide which takes to keep. It estimates how natural the voice sounds, rates the quality of the recording and checks what was said against your script.
 
-That saves you time when you have dozens of takes to review. Earshot tells you what might be wrong and where to listen, so you can skip straight to the spot. Your AI agent can also check each take automatically and ask the voice generator to try again.
+A voice can sound convincing and still get the price wrong. Another take can get every word right and sound robotic. Earshot checks both, so your AI agent can flag missing lines, request a retake and narrow down what you need to hear.
 
 ## What can I check?
 
-| You’re making | Ask Earshot to… |
+| You’re making | What Earshot can help you answer |
 |---|---|
-| **Ads** | Check each version for the offer, deadline and disclaimer. Compare its length with the approved cut. |
-| **Podcasts** | Flag dead air and sections that vanish in mono. Check the sponsor read for the promo code. |
-| **Audiobooks** | Compare each passage with the manuscript and point you to words the narrator may have skipped. |
-| **Training videos** | Check that a crucial phrase like “do not restart” survived the edit. |
-| **Dubbing and voice clones** | Compare a retake’s timing with the original. Flag possible clicks, gaps and repeated audio in short clips. |
+| **Ads** | Did the voice get the price, deadline and disclaimer right? Does the new read still fit the slot? |
+| **Podcasts** | Does the sponsor read sound as natural as the intro? Did the host say the promo code? |
+| **Audiobooks** | Did the narrator skip a passage? Does a replacement line sound like the same narrator? |
+| **Training videos** | Did the voice say “do **not** restart” or “do restart”? |
+| **Dubbing and voice clones** | How close is the new voice to the reference? Does the line fit the original timing? |
 
-## Try it on a podcast
+## Check how a voice sounds
 
-Install with Python 3.11 or newer. Run this on a mono or stereo PCM WAV. No API key or model download needed for these checks.
-
-```sh
-python -m pip install "earshot-local @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
-earshot evaluate episode.wav --seconds 1 --fail-on silence mono_null
-```
-
-Earshot checks the whole episode in one-second windows. Here’s what it found in a three-second test clip.
-
-| Time | Finding | What to check |
-|---|---|---|
-| 0:01–0:02 | Audio disappears in mono | Check whether the left and right channels cancel each other out. |
-| 0:02–0:03 | Complete silence | Listen for a missing edit or an intentional pause. |
-
-The agent gets `retry` and both timestamps in JSON.
-
-## Check a 15-second ad
-
-Install the speech tools and download Whisper once.
+Install with Python 3.11 or newer. Download the two speech quality models once. After that, Earshot runs on your computer.
 
 ```sh
 python -m pip install "earshot-local[speech] @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
+earshot setup-models utmos dns
+earshot evaluate sponsor.wav --mos utmos dns
+```
+
+Use a 1–30 second WAV clip. You get two scores. **UTMOS** estimates how natural the voice sounds. **DNSMOS** estimates overall speech quality. Run the same check on an intro you like to see how the sponsor read compares. Use the scores to decide what to listen to before you approve a take.
+
+## Check a 15-second ad
+
+Download Whisper once to check the words.
+
+```sh
 earshot setup-models whisper
 ```
 
@@ -54,6 +47,23 @@ earshot evaluate ad.wav --script ad.txt \
 If Whisper misses either phrase or the new cut is more than a quarter-second longer or shorter, Earshot returns `retry`. Both phrases must appear in the script.
 
 For a podcast sponsor read, use the same check with the promo code written the way it’s spoken. For an audiobook, [check for skipped passages](docs/evaluate.md#catch-a-dropped-line) in sections of up to ten minutes.
+
+## Check a full podcast episode
+
+You can check a whole episode for silence and audio that disappears in mono without downloading any models.
+
+```sh
+earshot evaluate episode.wav --seconds 1 --fail-on silence mono_null
+```
+
+Earshot checks the whole episode in one-second windows. Here’s what it found in a three-second test clip.
+
+| Time | Finding | What to check |
+|---|---|---|
+| 0:01–0:02 | Audio disappears in mono | Check whether the left and right channels cancel each other out. |
+| 0:02–0:03 | Complete silence | Listen for a missing edit or an intentional pause. |
+
+The agent gets `retry` and both timestamps in JSON.
 
 ## Put it in your workflow
 
