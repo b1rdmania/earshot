@@ -16,7 +16,7 @@ Earshot works with WAV exports from any generator. You decide which failures sho
 From a checkout with Python 3.11 or newer, try a two-second demo. It needs no dependencies, model downloads or API keys.
 
 ```sh
-git clone --branch research/dialog-dcn https://github.com/b1rdmania/earshot.git
+git clone https://github.com/b1rdmania/earshot.git
 cd earshot
 python3 -m examples.demo
 ```
