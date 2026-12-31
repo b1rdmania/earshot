@@ -1,0 +1,12 @@
+{
+  "default_weights": "naturalness.npz",
+  "sample_rate_hz": 16000,
+  "channels": 1,
+  "min_seconds": 0.5,
+  "max_seconds": 30,
+  "min_preference_gap": 0.25,
+  "sha256": {
+    "naturalness.npz": "f107d49317a1e8231e90f892089fce55dc85317d04f3063a41c5941a98c661db",
+    "seed-study.npz": "7f85369adc4ba6093e93ea03ef994d9564ceb02d2439d32cd35f6c00490f2389"
+  }
+}

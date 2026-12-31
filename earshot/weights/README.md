@@ -10,31 +10,71 @@ tags:
 - numpy
 ---
 
-# Earshot · synthetic speech ranking
+# Earshot · Which voice take sounds more natural?
 
-Two small offline scoring models for **non-commercial research**. Compare recordings of the same English line in the same voice. The models do not synthesize audio, verify words or identify speakers.
+You generate three reads of a podcast intro. Same voice, same words, slightly different delivery. **Earshot ranks the takes and tells you when the top two are too close to call.**
+
+These two small models run locally on a CPU. Use them for **non-commercial research** with short English clips. The [Earshot toolkit](https://github.com/b1rdmania/earshot) also checks scripts, timing and recording quality. These weights focus on naturalness. A high score can still go to a take that skips a word.
+
+## Quick start
+
+Install with Python 3.11 or newer. Both models are included.
+
+```sh
+python -m pip install "earshot-local @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
+earshot rank intro-1.wav intro-2.wav intro-3.wav --json
+```
+
+Use two or more WAV files of the same line in the same voice, each 0.5–30 seconds long. Earshot converts them to mono at 16 kHz.
+
+| JSON field | How to use it |
+|---|---|
+| `ranking` | Listen to the highest-ranked take first. Scores are relative to this batch. |
+| `gap` | Difference between the top two scores. A larger gap means more separation. It is not a probability. |
+| `preference` | Filename of the suggested take, or `null` if the gap is below 0.25. In that case, listen to both. |
+
+## How often did Earshot agree with listeners?
+
+We compared 4,981 pairs of synthetic readings with different average human ratings. Each pair used the same sentence and base model. Generation settings could differ.
+
+| Model | Agreement | Intended use |
+|---|---:|---|
+| `naturalness.npz` | **63.2%** | Default for `earshot rank`. Shortlist takes for review. |
+| `seed-study.npz` | 55.1% | Experimental comparator in [blind listening tests](https://github.com/b1rdmania/earshot/blob/v3.1.0/docs/earshot3.md). |
+
+**Limits.** We tested one English voice. These results do not establish accuracy for other voices, other languages or takes where only the random seed changes. Keep a listener in the loop for final decisions.
+
+[Benchmark details](https://github.com/b1rdmania/earshot/blob/v3.1.0/docs/synthetic-takes.md) · [Training code](https://github.com/b1rdmania/earshot/tree/v3.1.0/tools)
+
+## Download from Hugging Face
+
+Skip this step if you use the bundled models. To verify a standalone copy, install `huggingface_hub` and run this Python example. It downloads the configuration and default weights from the same revision.
+
+```python
+import hashlib
+import json
+from pathlib import Path
+from huggingface_hub import snapshot_download
+
+folder = Path(snapshot_download("b1rdmania/earshot", allow_patterns=["config.json", "naturalness.npz"]))
+config = json.loads((folder / "config.json").read_text())
+name = config["default_weights"]
+weights = folder / name
+if hashlib.sha256(weights.read_bytes()).hexdigest() != config["sha256"][name]:
+    raise ValueError("Weight checksum mismatch")
+print(weights)
+```
+
+Pass the printed path to `earshot rank intro-1.wav intro-2.wav --weights PATH`.
+
+## Training data and model details
+
+Each NumPy archive contains numeric parameters and a task label. Both networks use 624 acoustic features and two hidden layers of 96 and 32 units. No recordings, scripts or ballots are included. Training used audio features and listener ratings from [SOMOS](https://doi.org/10.5281/zenodo.7378801), one English voice. The data split holds out 400 sentences. The default learns from differences between ten variants per training line. The experiment subtracts each system's usual rating and compares variants within a base model.
 
 | File | Role | SHA-256 |
 |---|---|---|
 | `naturalness.npz` | Default for ranking takes | `f107d49317a1e8231e90f892089fce55dc85317d04f3063a41c5941a98c661db` |
 | `seed-study.npz` | Experimental comparator for blind listening tests | `7f85369adc4ba6093e93ea03ef994d9564ceb02d2439d32cd35f6c00490f2389` |
-
-## Use
-
-Install [Earshot](https://github.com/b1rdmania/earshot) with Python 3.11 or newer. Both files are included. No model download or training is required.
-
-```sh
-python -m pip install "earshot-local @ https://github.com/b1rdmania/earshot/releases/download/v3.1.0/earshot_local-3.1.0-py3-none-any.whl"
-earshot rank a.wav b.wav --json
-```
-
-To use a separate copy, add `--weights naturalness.npz`. The [blind listening tools](https://github.com/b1rdmania/earshot/blob/v3.1.0/docs/earshot3.md) use both models. Inputs are 0.5–30 seconds per take, downmixed to mono at 16 kHz. The output is a relative ranking within the batch. A gap below 0.25 produces a null preference. The gap is not a probability.
-
-## Training and limits
-
-Each NumPy archive contains numeric parameters and a task label. Both networks use 624 acoustic features and two hidden layers of 96 and 32 units. No recordings, scripts or ballots are included. Training used audio features and listener ratings from [SOMOS](https://doi.org/10.5281/zenodo.7378801), one English voice. The data split holds out 400 sentences. The default learns from differences between ten variants per training line. The experiment subtracts each system's usual rating and compares variants within a base model.
-
-On 4,981 non-tied pairs from the same base model with varying settings, the default agreed with listeners 63.2% of the time and the experimental comparator 55.1%. Neither result establishes accuracy for retries with identical settings and different seeds. Do not use these scores as an automatic publication gate. See [benchmark details](https://github.com/b1rdmania/earshot/blob/v3.1.0/docs/synthetic-takes.md) and [training code](https://github.com/b1rdmania/earshot/tree/v3.1.0/tools).
 
 ## Attribution and use
 
